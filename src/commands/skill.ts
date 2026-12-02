@@ -17,7 +17,9 @@ export interface SkillValues {
 }
 
 // Resolves from both src/commands/ (tests) and dist/commands/ (built bin).
-const SOURCE = fileURLToPath(new URL("../../skills/agents-setup/SKILL.md", import.meta.url));
+export const SKILL_SOURCE = fileURLToPath(
+  new URL("../../skills/agents-setup/SKILL.md", import.meta.url),
+);
 
 /** Holds the hash of the SKILL.md agents-setup wrote, so a later version may replace it. */
 const MARK = ".agents-setup-sha256";
@@ -64,7 +66,7 @@ export async function skillCommand(
   }
   const agents = await chooseAgents(io, values.agent);
   for (const agent of agents) resolveAdapter(agent);
-  const content = readFileSync(SOURCE, "utf8");
+  const content = readFileSync(SKILL_SOURCE, "utf8");
   let failed = false;
 
   for (const agent of agents as AgentId[]) {
