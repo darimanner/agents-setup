@@ -7,8 +7,12 @@ import {
   isStringMap,
   nameProblem,
   parseYamlFile,
+  unknownKeys,
   warning,
 } from "./common.js";
+
+const HTTP_KEYS = ["transport", "url", "headers"];
+const STDIO_KEYS = ["transport", "command", "args", "env"];
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -81,6 +85,8 @@ function parseServer(
 
   const diagnostics = secretDiagnostics(file, name, checked);
   if (diagnostics.some((d) => d.level === "error")) return { diagnostics };
+  const known = server.transport === "http" ? HTTP_KEYS : STDIO_KEYS;
+  diagnostics.push(...unknownKeys(file, raw, known, `Server "${name}"`));
   return { server, diagnostics };
 }
 
@@ -92,13 +98,13 @@ export function parseMcp(
   const { data, diagnostic } = parseYamlFile(file, text);
   if (diagnostic) return { servers: [], diagnostics: [diagnostic] };
   if (!isRecord(data)) return { servers: [], diagnostics: [error(file, "Must be a mapping")] };
-  if (data.servers === undefined || data.servers === null) return { servers: [], diagnostics: [] };
+  const diagnostics = unknownKeys(file, data, ["servers"]);
+  if (data.servers === undefined || data.servers === null) return { servers: [], diagnostics };
   if (!isRecord(data.servers)) {
     return { servers: [], diagnostics: [error(file, "servers must be a mapping")] };
   }
 
   const servers: McpServer[] = [];
-  const diagnostics: Diagnostic[] = [];
   for (const [name, raw] of Object.entries(data.servers)) {
     const result = parseServer(layer, file, name, raw);
     diagnostics.push(...result.diagnostics);

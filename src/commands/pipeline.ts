@@ -134,6 +134,10 @@ export function prepare(
     ...(syncOn && { autoSync: { cli: CLI } }),
     ...(allowGlobal && { allowGlobal }),
   });
+  // Shown with the report, since few people run validate before install.
+  plan.warnings.unshift(
+    ...diagnostics.filter((d) => d.level === "warning").map((d) => `${d.file}: ${d.message}`),
+  );
   return {
     repo,
     adapter,

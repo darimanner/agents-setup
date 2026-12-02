@@ -1,5 +1,5 @@
 import { AGENT_IDS, type AgentId, type Diagnostic, type PluginRef } from "../types.js";
-import { error, isRecord, parseYamlFile, warning } from "./common.js";
+import { error, isRecord, parseYamlFile, unknownKeys, warning } from "./common.js";
 
 const OPTIONAL_FIELDS = ["marketplace", "source", "version"] as const;
 
@@ -11,13 +11,13 @@ export function parsePlugins(
   const { data, diagnostic } = parseYamlFile(file, text);
   if (diagnostic) return { plugins: [], diagnostics: [diagnostic] };
   if (!isRecord(data)) return { plugins: [], diagnostics: [error(file, "Must be a mapping")] };
-  if (data.plugins === undefined || data.plugins === null) return { plugins: [], diagnostics: [] };
+  const diagnostics = unknownKeys(file, data, ["plugins"]);
+  if (data.plugins === undefined || data.plugins === null) return { plugins: [], diagnostics };
   if (!isRecord(data.plugins)) {
     return { plugins: [], diagnostics: [error(file, "plugins must map agent ids to lists")] };
   }
 
   const plugins: PluginRef[] = [];
-  const diagnostics: Diagnostic[] = [];
   for (const [agent, list] of Object.entries(data.plugins)) {
     if (!AGENT_IDS.includes(agent as AgentId)) {
       diagnostics.push(
@@ -45,6 +45,7 @@ export function parsePlugins(
         plugin[field] = value;
       }
       plugins.push(plugin);
+      diagnostics.push(...unknownKeys(file, raw, ["name", ...OPTIONAL_FIELDS], where));
     });
   }
   return { plugins, diagnostics };

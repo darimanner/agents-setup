@@ -1,5 +1,5 @@
 import { type Diagnostic, HOOK_EVENTS, type Hook, type HookEvent } from "../types.js";
-import { error, isRecord, nameProblem, parseYamlFile } from "./common.js";
+import { error, isRecord, nameProblem, parseYamlFile, unknownKeys } from "./common.js";
 
 function isHookEvent(value: unknown): value is HookEvent {
   return HOOK_EVENTS.includes(value as HookEvent);
@@ -13,13 +13,13 @@ export function parseHooks(
   const { data, diagnostic } = parseYamlFile(file, text);
   if (diagnostic) return { hooks: [], diagnostics: [diagnostic] };
   if (!isRecord(data)) return { hooks: [], diagnostics: [error(file, "Must be a mapping")] };
-  if (data.hooks === undefined || data.hooks === null) return { hooks: [], diagnostics: [] };
+  const diagnostics = unknownKeys(file, data, ["hooks"]);
+  if (data.hooks === undefined || data.hooks === null) return { hooks: [], diagnostics };
   if (!isRecord(data.hooks)) {
     return { hooks: [], diagnostics: [error(file, "hooks must be a mapping")] };
   }
 
   const hooks: Hook[] = [];
-  const diagnostics: Diagnostic[] = [];
   for (const [name, raw] of Object.entries(data.hooks)) {
     const fail = (message: string) => diagnostics.push(error(file, `Hook "${name}": ${message}`));
     const problem = nameProblem("hook", name);
@@ -46,6 +46,7 @@ export function parseHooks(
     const hook: Hook = { layer, name, event: raw.event, command: raw.command };
     if (raw.match !== undefined) hook.match = raw.match;
     hooks.push(hook);
+    diagnostics.push(...unknownKeys(file, raw, ["event", "match", "command"], `Hook "${name}"`));
   }
   return { hooks, diagnostics };
 }

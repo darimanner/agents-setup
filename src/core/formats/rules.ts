@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import type { Diagnostic, Rule } from "../types.js";
-import { error, isRecord, isStringList, nameProblem } from "./common.js";
+import { error, isRecord, isStringList, nameProblem, unknownKeys } from "./common.js";
 import { splitFrontmatter } from "./frontmatter.js";
 
 export function parseRule(
@@ -34,5 +34,5 @@ export function parseRule(
     }
     rule.paths = data.paths;
   }
-  return { rule, diagnostics: [] };
+  return { rule, diagnostics: unknownKeys(file, data, ["description", "paths"]) };
 }

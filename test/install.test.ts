@@ -130,6 +130,19 @@ describe("install", () => {
     expect(existsSync(join(root, ".claude"))).toBe(false);
   });
 
+  it("shows the layers' warnings, such as a typo in a key", async () => {
+    const root = makeRepo({
+      ...REPO,
+      ".agents/mcp.yaml":
+        "servers:\n  docs: { transport: http, url: https://mcp.context7.com/mcp, header: {} }\n",
+    });
+    const result = await exec(root, ["install", "--agent", "claude-code"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      'warning: .agents/mcp.yaml: Server "docs": unknown key "header" is ignored',
+    );
+  });
+
   it.each([
     [
       "an unknown agent",

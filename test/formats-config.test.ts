@@ -193,3 +193,62 @@ describe("plugins.yaml", () => {
     expect(diagnostics[0]?.message).toContain("name");
   });
 });
+
+describe("unknown keys", () => {
+  const warned = (message: string) => [{ level: "warning", file: expect.any(String), message }];
+
+  it("warns about a typo in an MCP server and still reads it", () => {
+    const { servers, diagnostics } = parseMcp(
+      ".",
+      MCP_FILE,
+      "servers:\n  pg: { transport: stdio, command: uvx, evn: { A: b } }\n",
+    );
+    expect(servers).toHaveLength(1);
+    expect(diagnostics).toEqual(
+      warned('Server "pg": unknown key "evn" is ignored (known: transport, command, args, env)'),
+    );
+  });
+
+  it("names the keys of the server's transport", () => {
+    const { diagnostics } = parseMcp(
+      ".",
+      MCP_FILE,
+      "servers:\n  docs: { transport: http, url: https://x.dev/mcp, env: { A: b } }\n",
+    );
+    expect(diagnostics).toEqual(
+      warned('Server "docs": unknown key "env" is ignored (known: transport, url, headers)'),
+    );
+  });
+
+  it("warns about unknown top-level keys", () => {
+    expect(parseMcp(".", MCP_FILE, "server: {}\n").diagnostics).toEqual(
+      warned('Unknown key "server" is ignored (known: servers)'),
+    );
+  });
+
+  it("warns about a typo in a hook", () => {
+    const { hooks, diagnostics } = parseHooks(
+      ".",
+      HOOKS_FILE,
+      "hooks:\n  fmt: { event: stop, command: x, matcher: y }\n",
+    );
+    expect(hooks).toHaveLength(1);
+    expect(diagnostics).toEqual(
+      warned('Hook "fmt": unknown key "matcher" is ignored (known: event, match, command)'),
+    );
+  });
+
+  it("warns about a typo in a plugin", () => {
+    const { plugins, diagnostics } = parsePlugins(
+      ".",
+      PLUGINS_FILE,
+      "plugins:\n  opencode:\n    - { name: x, versoin: 1.0.0 }\n",
+    );
+    expect(plugins).toHaveLength(1);
+    expect(diagnostics).toEqual(
+      warned(
+        'plugins.opencode[0]: unknown key "versoin" is ignored (known: name, marketplace, source, version)',
+      ),
+    );
+  });
+});

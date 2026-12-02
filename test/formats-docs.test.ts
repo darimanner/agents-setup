@@ -23,6 +23,18 @@ describe("rules", () => {
     expect(rule).toEqual({ layer: ".", name: "testing", file, body: "- Use Vitest.\n" });
   });
 
+  it("warns about frontmatter it does not read, such as Cursor's globs", () => {
+    const { rule, diagnostics } = parseRule(".", file, '---\nglobs: "*.ts"\n---\nbody\n');
+    expect(rule?.body).toBe("body\n");
+    expect(diagnostics).toEqual([
+      {
+        level: "warning",
+        file,
+        message: 'Unknown key "globs" is ignored (known: description, paths)',
+      },
+    ]);
+  });
+
   it("reads description and paths", () => {
     const text = '---\ndescription: Testing\npaths: ["src/**/*.test.ts"]\n---\n- Use Vitest.\n';
     const { rule } = parseRule(".", file, text);
@@ -92,6 +104,29 @@ describe("manifest and layer.yaml", () => {
   it("rejects other versions", () => {
     const diagnostics = parseManifest(".agents/manifest.yaml", "version: 0\n");
     expect(diagnostics[0]?.message).toBe("Unsupported format version 0");
+  });
+
+  it("warns about unknown keys in manifest.yaml and layer.yaml", () => {
+    expect(parseManifest(".agents/manifest.yaml", "version: 1\ntemplate: []\n")).toEqual([
+      {
+        level: "warning",
+        file: ".agents/manifest.yaml",
+        message: 'Unknown key "template" is ignored (known: version, templates)',
+      },
+    ]);
+    const { meta, diagnostics } = parseLayerYaml(
+      "api",
+      "api/.agents/layer.yaml",
+      "description: API\ndesc: x\n",
+    );
+    expect(meta.description).toBe("API");
+    expect(diagnostics).toEqual([
+      {
+        level: "warning",
+        file: "api/.agents/layer.yaml",
+        message: 'Unknown key "desc" is ignored (known: description)',
+      },
+    ]);
   });
 
   it("points to a newer CLI for a newer version", () => {
