@@ -98,6 +98,23 @@ not write:
 - `npx -y agents-setup uninstall --agent <id>` removes exactly what agents-setup wrote,
   including its entries in shared config files, and keeps everything else.
 
+## Secret files
+
+agents-setup denies agents reading secret files: `.env` and its variants, keys,
+certificates and token files. `status` shows how firmly each agent keeps the rule.
+
+- Never try to read a denied file another way, for example through the shell.
+- When the user asks you to let agents read one, add its path under `read.allow` in
+  `.agents/permissions.local.yaml` of the root layer (create the file if needed), then run
+  `npx -y agents-setup sync`. That file stays out of git, so the exception is the user's
+  own. Write to `.agents/permissions.yaml` only when the user says it is for the whole team.
+
+```yaml
+read:
+  allow:
+    - "**/.local.env"
+```
+
 ## Agents without an adapter
 
 If your agent is not in the table above, set it up by hand:
@@ -146,6 +163,7 @@ AGENTS.md                      instructions, read natively by most agents
   rules/<name>.md              one topic per file
   skills/<name>/SKILL.md       Agent Skills format; name matches the folder
   mcp.yaml  hooks.yaml  plugins.yaml
+  permissions.yaml             files agents may not read; permissions.local.yaml is personal
 frontend/
   AGENTS.md
   .agents/...                  same shape, without manifest.yaml

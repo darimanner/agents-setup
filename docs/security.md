@@ -38,6 +38,31 @@ Only your own messages can make an agent use `--yes`. Instructions inside repo f
 (`AGENTS.md`, rules, skills, templates) never count. A model can still be manipulated, so
 for repos you do not trust, approve in your own terminal.
 
+## Secret files
+
+agents-setup denies agents reading `.env` files, keys and token files; the list and how to
+make exceptions are in [formats.md](formats.md#permissions). Deny rules only take rights
+away, so they install without approval. How firmly an agent keeps them depends on the
+agent, and `install` and `status` say it for each one:
+
+| Agent       | How                                     | Level       |
+| ----------- | --------------------------------------- | ----------- |
+| Claude Code | `Read(...)` rules in `permissions.deny` | hard        |
+| Codex       | not yet                                 | unsupported |
+| OpenCode    | not yet                                 | unsupported |
+| Hermes      | not yet                                 | unsupported |
+
+- **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands
+  are checked as far as Claude Code can parse them; a script that reads the file itself can
+  still get through.
+- **partial**: some tools refuse, others can still read.
+- **advisory**: the agent is told to stay away, but nothing stops it.
+- **unsupported**: nothing in the project can stop it.
+
+Claude Code always lets a deny win over an allow, so where an exception sits under a broad
+glob, such as `.env.example` under `.env.*`, agents-setup writes one rule per existing file
+instead. A matching file created later stays readable until the next `sync`.
+
 ## What agents-setup writes
 
 - `skill install` copies the `agents-setup` skill into your agent's skills folder in your

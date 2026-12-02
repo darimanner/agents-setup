@@ -98,6 +98,8 @@ source. agents-setup makes different choices:
 - **Approval before code runs.** Hook commands, MCP servers and plugins are installed only
   after you approve them, and a changed one waits for approval again, also after
   `git pull`.
+- **Secrets stay out of reach.** Agents are denied reading `.env` files, keys and token
+  files out of the box, and each agent's protection level is shown, never overstated.
 - **Your config is never overwritten.** Files agents-setup did not create are left alone,
   generated files you edited are kept, and shared config files get only the keys and list
   items agents-setup owns.
