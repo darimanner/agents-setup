@@ -174,6 +174,18 @@ describe("add", () => {
     ]);
   });
 
+  it("goes on past a warning in the project's manifest", async () => {
+    const root = project({ ".agents/manifest.yaml": "version: 1\nnotes: ours\n" });
+
+    const result = await exec(root, "add", makeTemplate());
+
+    expect(result.code).toBe(0);
+    expect(manifest(root)).toMatchObject({
+      notes: "ours",
+      templates: [{ name: "python-backend" }],
+    });
+  });
+
   it("writes nothing in a dry run", async () => {
     const root = project();
 
