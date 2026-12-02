@@ -55,7 +55,32 @@ export function ruleSet(contents: LayerContent[]): RuleSet {
   return rules;
 }
 
+const matchesAny = (globs: string[], path: string) => globs.some((g) => globToRegExp(g).test(path));
+
 export function isDenied(path: string, rules: RuleSet): boolean {
-  const matches = (globs: string[]) => globs.some((g) => globToRegExp(g).test(path));
-  return matches(rules.deny) && !matches(rules.allow);
+  return matchesAny(rules.deny, path) && !matchesAny(rules.allow, path);
+}
+
+/**
+ * For agents where a deny always beats an allow (Claude Code): a deny glob that covers an
+ * existing exception is replaced by the files it denies, listed one by one. `files` are the
+ * existing files matching any deny glob; `expanded` names the replaced globs.
+ */
+export function expandForExceptions(
+  rules: RuleSet,
+  files: string[],
+): { globs: string[]; files: string[]; expanded: string[] } {
+  const result = { globs: [] as string[], files: [] as string[], expanded: [] as string[] };
+  for (const glob of rules.deny) {
+    const re = globToRegExp(glob);
+    const covered = files.filter((f) => re.test(f));
+    if (!covered.some((f) => matchesAny(rules.allow, f))) {
+      result.globs.push(glob);
+      continue;
+    }
+    result.expanded.push(glob);
+    result.files.push(...covered.filter((f) => isDenied(f, rules)));
+  }
+  result.files = [...new Set(result.files)].sort();
+  return result;
 }

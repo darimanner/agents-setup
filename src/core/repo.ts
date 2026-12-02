@@ -37,6 +37,17 @@ export function listTrackedFiles(root: string): Set<string> {
   return new Set(git(root, ["ls-files", "--cached", "-z"]).split("\0").filter(Boolean));
 }
 
+/**
+ * Files matching any glob, ignored ones included (secrets usually are), repo-relative. Git's
+ * `:(glob)` pathspec has the same `*` and `**` meaning as `globToRegExp`, without braces.
+ */
+export function listMatchingFiles(root: string, globs: string[]): string[] {
+  if (globs.length === 0) return [];
+  const specs = globs.map((g) => `:(glob)${g}`);
+  const out = git(root, ["ls-files", "--cached", "--others", "-z", "--", ...specs]);
+  return [...new Set(out.split("\0").filter(Boolean))].sort();
+}
+
 /** Tracked files plus untracked ones that are not ignored, repo-relative POSIX paths. */
 export function listRepoFiles(root: string): string[] {
   const out = git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);

@@ -36,6 +36,11 @@ update in the next session.
   and warns when it finds one.
 - Rules are copies, not links: Claude Code does not load linked rules that use `paths`.
   Edit the source in `.agents/rules/`; `sync` updates the copy.
+- Secret files are denied with `Read(/<glob>)` rules in `permissions.deny`; the leading
+  slash anchors to the project root, wherever Claude Code starts. A deny always beats an
+  allow, so a glob that covers an exception, such as `**/.env.*` next to `.env.example`, is
+  written as one rule per existing file; run `sync` after adding such a file (checked with
+  Claude Code 2.1.334).
 - MCP servers go to the root `.mcp.json`, for every selected scope. Claude Code reads a
   folder's `.mcp.json` only when it starts in that folder or below, and a session started
   at the root never loads one from a sub-folder, even after it works there (checked with

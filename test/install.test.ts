@@ -240,6 +240,17 @@ describe("uninstall", () => {
     expect(result.code).toBe(0);
     expect(snapshot(root)).toEqual(before.filter((p) => p !== ".agents/.state"));
   });
+
+  it("keeps the user's own deny rules and removes only its own", async () => {
+    const mine = '{ "permissions": { "deny": ["Bash(rm *)"] } }\n';
+    const root = makeRepo({ ...REPO, ".claude/settings.local.json": mine });
+    await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    const deny = json(root, ".claude/settings.local.json").permissions.deny;
+    expect(deny[0]).toBe("Bash(rm *)");
+    expect(deny).toContain("Read(/**/.env)");
+    await exec(root, ["uninstall"]);
+    expect(json(root, ".claude/settings.local.json")).toEqual(JSON.parse(mine));
+  });
 });
 
 describe("auto-sync", () => {

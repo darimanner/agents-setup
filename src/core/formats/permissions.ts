@@ -31,6 +31,13 @@ export function parsePermissions(
       diagnostics.push(error(file, `read.${kind} must be a list of globs`));
       continue;
     }
+    const braced = globs.find((g) => /[{}]/.test(g));
+    if (braced !== undefined) {
+      diagnostics.push(
+        error(file, `read.${kind}: ${braced} uses braces; write one glob per pattern instead`),
+      );
+      continue;
+    }
     permissions[kind] = globs;
   }
   diagnostics.push(...unknownKeys(file, read, ["deny", "allow"], "read"));

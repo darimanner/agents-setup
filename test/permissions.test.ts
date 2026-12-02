@@ -45,6 +45,18 @@ describe("parsePermissions", () => {
     expect(permissions.deny).toEqual([]);
   });
 
+  it("rejects braces, which agents and git read differently", () => {
+    const { permissions, diagnostics } = parsePermissions(
+      ".",
+      "p.yaml",
+      'read:\n  deny: ["{a,b}.txt"]\n',
+    );
+    expect(diagnostics[0]?.message).toBe(
+      "read.deny: {a,b}.txt uses braces; write one glob per pattern instead",
+    );
+    expect(permissions.deny).toEqual([]);
+  });
+
   it("keeps defaults to the root layer", () => {
     const nested = parsePermissions("api", "api/.agents/permissions.yaml", "defaults: false\n");
     expect(nested.diagnostics[0]).toMatchObject({
