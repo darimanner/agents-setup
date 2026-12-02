@@ -309,10 +309,12 @@ describe("install for opencode", () => {
     });
     const install = await exec(root, ["install", "--agent", "opencode", "--scope", "all", "--yes"]);
     expect(install.code).toBe(0);
-    expect(json(root, ".opencode/opencode.jsonc")).toEqual({
+    const { permission, ...rest } = json(root, ".opencode/opencode.jsonc");
+    expect(rest).toEqual({
       instructions: [".agents/rules/general.md", "frontend/.agents/rules/react.md"],
       mcp: { docs: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true } },
     });
+    expect(permission.read).toMatchObject({ ".env": "deny", ".env.example": "allow" });
     expect(readFileSync(join(root, "opencode.json"), "utf8")).toBe('{ "model": "mine" }\n');
     const status = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
     expect(status).toBe("");

@@ -49,7 +49,7 @@ agent, and `install` and `status` say it for each one:
 | ----------- | --------------------------------------- | ----------- |
 | Claude Code | `Read(...)` rules in `permissions.deny` | hard        |
 | Codex       | a permission profile with deny globs    | hard        |
-| OpenCode    | not yet                                 | unsupported |
+| OpenCode    | `permission.read` rules, not the shell  | partial     |
 | Hermes      | not yet                                 | unsupported |
 
 - **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands

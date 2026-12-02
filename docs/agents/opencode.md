@@ -24,6 +24,12 @@ untouched.
 Plugins for OpenCode are listed under `opencode:` in `plugins.yaml`; `name` is the npm
 package.
 
+Secret files are denied with the v1 `permission.read` key, which OpenCode 2 still reads
+and turns into ordered rules after its own defaults (checked with `opencode debug agents`
+on 2.4.2). OpenCode lets the last matching rule win, so exceptions are written after the
+denies. Its `*` also crosses folders, and paths are relative to where OpenCode starts, so
+each glob gets a `*/` variant as well: `**/.env` becomes `.env` and `*/.env`.
+
 ## Limits
 
 - A rule's `paths` is not applied: OpenCode has no per-file instructions, so every rule of
@@ -37,3 +43,9 @@ package.
 - If you keep your own untracked `.opencode/opencode.jsonc`, agents-setup adds its keys to
   it, but only while it is plain JSON: a file with comments is left untouched, and so is
   a file tracked by git.
+- Secret files are kept from the read tool only, so the level is `partial`: OpenCode
+  matches shell rules against the command text, which cannot tell reliably which files a
+  command reads. Because `*` crosses folders, a rule may also match a few more paths than
+  its glob.
+- A config that already uses the v2 `permissions` list gets no secret-file rules, since
+  OpenCode prefers v2 values; the CLI warns and `status` says `none`.
