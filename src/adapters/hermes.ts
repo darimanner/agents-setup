@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { plural } from "../commands/format.js";
 import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
 import { HOOK_RUNNER, hookRunnerPath, shellQuote } from "../core/hook-runner.js";
@@ -122,7 +123,7 @@ function plan(ctx: AdapterContext) {
   if (items.length > 0 && !ctx.allowGlobal) {
     globalSkipped = { file, items };
     warnings.push(
-      `${items.length} item(s) skipped: Hermes keeps MCP servers and hooks only in ${file}; install with --allow-global to write them there`,
+      `${plural(items.length, "item")} skipped: Hermes keeps MCP servers and hooks only in ${file}; install with --allow-global to write them there`,
     );
   } else if (items.length > 0 && !existsSync(home())) {
     warnings.push(

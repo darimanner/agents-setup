@@ -1,6 +1,6 @@
 # Formats
 
-> Planned format, version 1. The CLI that reads it is in development.
+> Format version 1, named in the root `.agents/manifest.yaml`.
 
 ## Layout
 

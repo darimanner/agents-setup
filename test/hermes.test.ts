@@ -29,7 +29,7 @@ describe("hermes adapter", () => {
       file: join(home, "config.yaml"),
       items: ["mcp docs (.)", "hook fmt (backend): on after-edit runs ruff format {file}"],
     });
-    expect(warnings[0]).toContain("2 item(s) skipped");
+    expect(warnings[0]).toContain("2 items skipped");
   });
 
   it("merges MCP servers and hooks into the global config with consent", () => {
