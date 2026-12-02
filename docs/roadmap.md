@@ -33,22 +33,36 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **1.0**: the format and commands are stable. Unknown keys in layer files are warnings,
   and a newer format version asks for a newer agents-setup.
 
-## After v1
+## Toward 2.0
 
-- Adapters for Antigravity (IDE and CLI), Kimi, Cursor and GitHub Copilot. Until then,
-  these agents can use agent mode.
-- Auto-sync for Hermes Agent and OpenCode.
+Grouped into a few releases, so each one is worth updating for. Until an agent has an
+adapter, it can use agent mode.
+
+### 1.1
+
+- A neutral `permissions` asset, for example denying agents read access to `.env` files.
+- Adapters for Cursor and GitHub Copilot.
+- `install` can add a scope to the ones already installed, instead of replacing them.
+
+### 1.2
+
+- Commands and subagents as neutral asset types.
 - Hooks for OpenCode, through a generated plugin (its plugin API differs between OpenCode
   1 and 2).
-- A neutral `permissions` asset, for example denying agents read access to `.env` files.
-- Commands and subagents as neutral asset types.
+- Auto-sync for OpenCode and Hermes Agent.
+
+### 1.3
+
 - `template update`: pull a newer version of an applied template into a project.
+- A Claude Code plugin that ships the `agents-setup` skill.
+- Adapters for Antigravity (IDE and CLI) and Kimi.
+
+### 1.4
+
 - Windows support (a PowerShell staleness check and Windows CI).
 - Claude Code linked worktrees, whose local settings live in the main checkout.
-- A Claude Code plugin that ships the `agents-setup` skill.
+
+### 2.0
+
 - A better name and a README that shows the tool in action.
-
-## Open questions
-
-- Does a Claude Code session started at the repo root load a sub-folder `.mcp.json`? If
-  so, MCP servers could be scoped per folder there too.
+- Any breaking change gathered on the way.

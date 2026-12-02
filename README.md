@@ -110,14 +110,17 @@ source. agents-setup makes different choices:
 
 ## Supported agents
 
-| Agent           | Support                                 |
-| --------------- | --------------------------------------- |
-| Claude Code     | [supported](docs/agents/claude-code.md) |
-| Codex           | [supported](docs/agents/codex.md)       |
-| OpenCode        | [supported](docs/agents/opencode.md)    |
-| Hermes Agent    | [supported](docs/agents/hermes.md)      |
-| Antigravity CLI | planned                                 |
-| Kimi and others | later; until then, agent mode           |
+| Agent          | Support                                 |
+| -------------- | --------------------------------------- |
+| Claude Code    | [supported](docs/agents/claude-code.md) |
+| Codex          | [supported](docs/agents/codex.md)       |
+| OpenCode       | [supported](docs/agents/opencode.md)    |
+| Hermes Agent   | [supported](docs/agents/hermes.md)      |
+| Cursor         | planned for 1.1                         |
+| GitHub Copilot | planned for 1.1                         |
+| Antigravity    | planned for 1.3                         |
+| Kimi           | planned for 1.3                         |
+| others         | agent mode                              |
 
 ## Status
 
