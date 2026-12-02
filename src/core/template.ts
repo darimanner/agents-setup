@@ -190,11 +190,14 @@ export interface CopyPlan {
   write: string[];
   /** Already there with the same content. */
   same: string[];
-  /** The project's own `AGENTS.md`, which a template never replaces. */
+  /** The project's own `AGENTS.md` and `layer.yaml`, which a template never replaces. */
   kept: string[];
   /** Files that exist with other content, or symlinks: nothing is written while any exist. */
   conflicts: string[];
 }
+
+/** Files that describe a layer: the project's version wins over a template's. */
+const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
 
 /** `lstat` for a path about to be written; null when it cannot be, as under a file. */
 export function statForWrite(full: string): Stats | undefined | null {
@@ -219,7 +222,7 @@ export function planCopy(files: Record<string, TemplateFile>, target: string): C
     if (stat === null) plan.conflicts.push(path);
     else if (!stat) plan.write.push(path);
     else if (stat.isFile() && readFileSync(full).equals(file.data)) plan.same.push(path);
-    else if (stat.isFile() && path.split("/").at(-1) === "AGENTS.md") plan.kept.push(path);
+    else if (stat.isFile() && OWN.test(path)) plan.kept.push(path);
     else plan.conflicts.push(path);
   }
   return plan;

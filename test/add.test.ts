@@ -108,6 +108,19 @@ describe("add", () => {
     expect(manifest(root).templates[0].into).toBe("backend");
   });
 
+  it("keeps the layer's own description", async () => {
+    // A template made with template create --layer always carries one.
+    const root = project({ "backend/.agents/layer.yaml": "description: Our API\n" });
+    const template = makeTemplate({ ".agents/layer.yaml": "description: FastAPI backend\n" });
+
+    const result = await exec(root, "add", template, "--into", "backend");
+
+    expect(result.code).toBe(0);
+    expect(read(root, "backend/.agents/layer.yaml")).toBe("description: Our API\n");
+    expect(result.stdout).toContain("keep your backend/.agents/layer.yaml");
+    expect(manifest(root).templates[0].files[".agents/layer.yaml"]).toBeUndefined();
+  });
+
   it("writes nothing when an entry with the same name differs", async () => {
     const root = project({
       ".agents/mcp.yaml":

@@ -43,8 +43,9 @@ npx agents-setup init new-app --dry-run        # in a new folder, showing what i
   set up their agent, plus the `agents-setup` skill in `.agents/skills/`, so every agent
   that opens the repo can run the setup.
 - `init` works in an empty folder or in an existing repo that does not use agents-setup
-  yet. Your own `AGENTS.md` files are kept. If any other file the template brings already
-  exists with different content, nothing is written and `init` lists the files.
+  yet. Your own `AGENTS.md` and `layer.yaml` files are kept. If any other file the template
+  brings already exists with different content, nothing is written and `init` lists the
+  files.
 - It writes `.agents/manifest.yaml` and adds `.agents/.state/` to `.gitignore`.
 - Writing the `AGENTS.md` content is left to your agent: ask it to "Write the AGENTS.md
   files and agent layers for this project".
@@ -102,7 +103,8 @@ npx agents-setup add gh:you/python-backend --dry-run
   - a skill or MCP server whose name another layer uses for something else;
   - an error in the template itself, such as a token written in plain text.
 
-  Your own `AGENTS.md` is kept.
+  Your own `AGENTS.md` and `layer.yaml` are kept, so a template made from another
+  project's layer can go into a layer that already has a description.
 - The manifest gets an entry for the template, with `into` for a layer other than the
   root. A local folder is recorded relative to the project. Adding the same source to the
   same layer again replaces its entry.
