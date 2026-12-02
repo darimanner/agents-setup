@@ -50,7 +50,7 @@ function readManifest(file: string): Record<string, unknown> {
   if (!stat) return { version: 1 };
   if (!stat.isFile()) throw new CommandError(".agents/manifest.yaml must be a regular file");
   const text = readFileSync(file, "utf8");
-  const [problem] = parseManifest(".agents/manifest.yaml", text);
+  const problem = parseManifest(".agents/manifest.yaml", text).find((d) => d.level === "error");
   if (problem) throw new CommandError(`${problem.file}: ${problem.message}`);
   return parse(text) as Record<string, unknown>;
 }
