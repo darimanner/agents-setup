@@ -3,6 +3,7 @@ import { type ParseArgsConfig, parseArgs } from "node:util";
 import { approveCommand, approveOptions } from "./commands/approve.js";
 import { installCommand, installOptions } from "./commands/install.js";
 import { CommandError } from "./commands/pipeline.js";
+import { skillCommand, skillOptions } from "./commands/skill.js";
 import { statusCommand } from "./commands/status.js";
 import { syncCommand, syncOptions } from "./commands/sync.js";
 import { uninstallCommand, uninstallOptions } from "./commands/uninstall.js";
@@ -30,6 +31,9 @@ Commands:
                  --dry-run  --force  --agent <id>
   status         Show the layers of this repo and the installed agents
   validate       Check every layer for errors
+  skill install  Install the agents-setup skill in your home folder, so your agent can
+                 run the setup for you
+                 --agent <id>
 
 Options:
   -h, --help     Show this help
@@ -40,8 +44,10 @@ type Options = NonNullable<ParseArgsConfig["options"]>;
 
 interface Command {
   options: Options;
+  /** Whether the command takes words after its name, such as `skill install`. */
+  positionals?: true;
   // Each command reads the flags its own options declare.
-  handler: (values: never, cwd: string, io: Io) => Promise<number>;
+  handler: (values: never, cwd: string, io: Io, positionals: string[]) => Promise<number>;
 }
 
 const COMMANDS: Record<string, Command> = {
@@ -51,6 +57,7 @@ const COMMANDS: Record<string, Command> = {
   uninstall: { options: uninstallOptions, handler: uninstallCommand },
   status: { options: {}, handler: (_v, cwd, io) => statusCommand(cwd, io) },
   validate: { options: {}, handler: (_v, cwd, io) => validateCommand(cwd, io) },
+  skill: { options: skillOptions, positionals: true, handler: skillCommand },
 };
 
 const GLOBAL: Options = {
@@ -70,7 +77,7 @@ export async function run(
   try {
     parsed = parseArgs({
       args: command ? rest : argv,
-      allowPositionals: !command,
+      allowPositionals: !command || command.positionals === true,
       strict: true,
       options: { ...GLOBAL, ...command?.options },
     });
@@ -93,7 +100,7 @@ export async function run(
     return 1;
   }
   try {
-    return await command.handler(values as never, cwd, io);
+    return await command.handler(values as never, cwd, io, positionals);
   } catch (error) {
     if (error instanceof NotAGitRepoError || error instanceof CommandError) {
       io.stderr(`${error.message}\n`);
