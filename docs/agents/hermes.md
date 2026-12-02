@@ -5,7 +5,17 @@ Verified on November 10, 2026 against the Hermes Agent docs
 [skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills),
 [hooks](https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks),
 [MCP](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference)) and its
-source, release v0.23.1. Not yet checked with a live Hermes session.
+source, release v0.23.1. Checked on December 2, 2026 with Hermes v0.23.1 on Linux, against
+a copy of a real global config:
+
+- `hermes mcp test` connects to the installed MCP server.
+- `hermes hooks test` runs each hook through the runner. Edits by `write_file` and `patch`
+  reach `after-edit`; other files, and sessions outside the repo, stay silent.
+- `hermes skills trust` loads the repo's skills.
+- The user's own `mcp_servers` and `hooks` stay as they were, and `uninstall` leaves the
+  file byte for byte.
+
+Not yet checked in a chat session with a model.
 
 ## What gets installed
 
