@@ -1,6 +1,6 @@
 {
   "name": "agents-setup",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "One agent-neutral config for every coding agent: rules, skills, MCP servers, hooks and plugins, scoped per folder",
   "keywords": [
     "agents",

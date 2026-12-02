@@ -30,10 +30,8 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **Templates**: `init` from a local folder, GitHub or any git URL, with a default template
   that brings the skill; `add` merges a template into one layer of a project by entry
   name; `template create` turns a project's layers into a template.
-
-## v1
-
-1. **1.0**: the format and commands are stable.
+- **1.0**: the format and commands are stable. Unknown keys in layer files are warnings,
+  and a newer format version asks for a newer agents-setup.
 
 ## After v1
 
