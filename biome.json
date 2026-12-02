@@ -20,6 +20,12 @@
       "preset": "recommended"
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/SKILL.md"],
+      "formatter": { "enabled": false }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double"

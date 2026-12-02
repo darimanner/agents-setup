@@ -41,7 +41,7 @@ function splitList(answer: string): string[] {
     .filter(Boolean);
 }
 
-async function chooseAgents(io: Io, given: string[] | undefined): Promise<string[]> {
+export async function chooseAgents(io: Io, given: string[] | undefined): Promise<string[]> {
   if (given?.length) return given;
   const supported = supportedAgents();
   if (!io.prompt) {

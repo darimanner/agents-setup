@@ -47,7 +47,7 @@ export function resolveAdapter(agent: string): Adapter {
   const supported = supportedAgents().join(", ");
   if (AGENT_IDS.includes(agent as AgentId)) {
     throw new CommandError(
-      `${agent} has no adapter yet. Supported: ${supported}. Until then, ask the agent to set itself up from AGENTS.md.`,
+      `${agent} has no adapter yet. Supported: ${supported}. Until then, ask the agent to set up the project with the agents-setup skill.`,
     );
   }
   throw new CommandError(`Unknown agent: ${agent}. Supported: ${supported}`);
