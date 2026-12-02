@@ -1,6 +1,6 @@
 {
   "name": "agents-setup",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "One agent-neutral config for every coding agent: rules, skills, MCP servers, hooks and plugins, scoped per folder",
   "keywords": [
     "agents",
@@ -28,13 +28,15 @@
   },
   "files": [
     "dist",
-    "skills"
+    "skills",
+    "templates"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome format --write .",

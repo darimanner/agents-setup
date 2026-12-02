@@ -14,9 +14,6 @@ your machine is approved.
 npx agents-setup skill install --agent claude-code
 ```
 
-Until the first npm release, run it from a clone: `node /path/to/agents-setup/dist/main.js`,
-and tell your agent to run the CLI the same way.
-
 This copies the skill into the folder your agent reads skills from in your home directory,
 so it works in every project:
 
@@ -58,8 +55,9 @@ project, asks you before adding hooks, MCP servers or plugins, and lists what it
 
 ## Point teammates to it
 
-Add a short note to your root `AGENTS.md`, so an agent that opens the repo knows where its
-config comes from:
+`agents-setup init` with the default template adds the skill to the repo and this note to
+a new `AGENTS.md`. In an existing `AGENTS.md`, add the note yourself, so an agent that opens
+the repo knows where its config comes from:
 
 ```markdown
 ## Agent setup

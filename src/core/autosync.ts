@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { VERSION } from "../version.js";
 import { shellQuote } from "./hook-runner.js";
 import type { Operation } from "./plan.js";
 import type { AgentId } from "./types.js";
@@ -21,7 +22,11 @@ export function computeStamp(root: string): string {
   return execFileSync("/bin/sh", ["-c", `${STAMP}\nstamp`], { cwd: root, encoding: "utf8" }).trim();
 }
 
-/** Runs `sync` for one agent when the stamp changed; otherwise exits at once. */
+/**
+ * Runs `sync` for one agent when the stamp changed; otherwise exits at once. When the CLI it
+ * was installed with is gone (a cleared npx cache, a deleted clone), it runs the same version
+ * through npx: pinned, so auto-sync never runs code the user did not install.
+ */
 export function autosyncScript(agent: AgentId, cli: string): string {
   const q = shellQuote(cli);
   return `#!/bin/sh
@@ -31,7 +36,7 @@ ${STAMP}
 [ "$(stamp)" = "$(cat ${stampPath(agent)} 2>/dev/null)" ] && exit 0
 if [ -f ${q} ]; then
   node ${q} sync --agent ${agent} --quiet
-else
+elif ! npx -y agents-setup@${VERSION} sync --agent ${agent} --quiet 2>/dev/null; then
   echo "agents-setup: the agent setup of this repo changed; run agents-setup sync"
 fi
 exit 0

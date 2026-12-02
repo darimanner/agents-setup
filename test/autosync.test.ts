@@ -12,6 +12,7 @@ import {
   computeStamp,
   stampPath,
 } from "../src/core/autosync.js";
+import { VERSION } from "../src/version.js";
 import { makeRepo, planWith, writeFiles } from "./helpers.js";
 
 const LAYERS = { "AGENTS.md": "# Root\n", ".agents/rules/a.md": "- A.\n", "src/x.ts": "" };
@@ -29,12 +30,19 @@ function installScript(root: string, cli: string) {
   chmodSync(join(root, script), 0o755);
 }
 
-const runHook = (root: string, cwd = root) =>
+const runHook = (root: string, cwd = root, path = process.env.PATH) =>
   spawnSync("/bin/sh", ["-c", autosyncCommand("claude-code", "$CLAUDE_PROJECT_DIR")], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, PATH: path },
   });
+
+/** A PATH whose `npx` records its arguments and exits with `code`. */
+function fakeNpx(root: string, code: number): string {
+  writeFiles(root, { "bin/npx": `#!/bin/sh\necho "$@" > npx.txt\nexit ${code}\n` });
+  chmodSync(join(root, "bin/npx"), 0o755);
+  return `${join(root, "bin")}:${process.env.PATH}`;
+}
 
 describe("auto-sync stamp", () => {
   it("changes with uncommitted edits and new layers, not with other files", () => {
@@ -66,11 +74,23 @@ describe("auto-sync script", () => {
     expect(readFileSync(join(root, "synced.txt"), "utf8")).toBe("sync --agent claude-code --quiet");
   });
 
-  it("asks for a manual sync when the CLI is gone", () => {
+  it("runs the same version through npx when the CLI is gone", () => {
     const root = makeRepo(LAYERS);
     installScript(root, join(root, "missing.mjs"));
     writeFiles(root, { ".agents/rules/a.md": "- A, pulled.\n" });
-    const result = runHook(root);
+    const result = runHook(root, root, fakeNpx(root, 0));
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(root, "npx.txt"), "utf8")).toBe(
+      `-y agents-setup@${VERSION} sync --agent claude-code --quiet\n`,
+    );
+    expect(result.stdout).not.toContain("run agents-setup sync");
+  });
+
+  it("asks for a manual sync when npx fails too", () => {
+    const root = makeRepo(LAYERS);
+    installScript(root, join(root, "missing.mjs"));
+    writeFiles(root, { ".agents/rules/a.md": "- A, pulled.\n" });
+    const result = runHook(root, root, fakeNpx(root, 1));
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("run agents-setup sync");
   });

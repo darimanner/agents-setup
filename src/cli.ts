@@ -1,6 +1,6 @@
-import { createRequire } from "node:module";
 import { type ParseArgsConfig, parseArgs } from "node:util";
 import { approveCommand, approveOptions } from "./commands/approve.js";
+import { initCommand, initOptions } from "./commands/init.js";
 import { installCommand, installOptions } from "./commands/install.js";
 import { CommandError } from "./commands/pipeline.js";
 import { skillCommand, skillOptions } from "./commands/skill.js";
@@ -10,17 +10,18 @@ import { uninstallCommand, uninstallOptions } from "./commands/uninstall.js";
 import { validateCommand } from "./commands/validate.js";
 import { NotAGitRepoError } from "./core/repo.js";
 import { type Io, processIo } from "./io.js";
+import { VERSION } from "./version.js";
 
 export type { Io } from "./io.js";
-
-// Resolves from both src/ (tests) and dist/ (built bin): package.json is one level up.
-export const VERSION: string = createRequire(import.meta.url)("../package.json").version;
+export { VERSION };
 
 const USAGE = `Usage: agents-setup <command> [options]
 
 One agent-neutral config for every coding agent.
 
 Commands:
+  init [dir]     Start using agents-setup in a project, from a template
+                 --template <path|gh:owner/repo[/dir][@ref]|git url>  --dry-run
   install        Set up an agent from this repo's layers
                  --agent <id>  --scope <path|all>  --yes  --dry-run  --force  --no-auto-sync  --allow-global
   sync           Apply changes from the repo to installed agents
@@ -58,6 +59,7 @@ const COMMANDS: Record<string, Command> = {
   status: { options: {}, handler: (_v, cwd, io) => statusCommand(cwd, io) },
   validate: { options: {}, handler: (_v, cwd, io) => validateCommand(cwd, io) },
   skill: { options: skillOptions, positionals: true, handler: skillCommand },
+  init: { options: initOptions, positionals: true, handler: initCommand },
 };
 
 const GLOBAL: Options = {
