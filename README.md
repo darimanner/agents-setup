@@ -5,7 +5,8 @@ and plugins with your team through one folder in the repo, scoped to the parts o
 codebase they belong to.
 
 > **Status:** early, version 0.x. Claude Code, Codex, OpenCode and Hermes Agent work today,
-> with the CLI or in agent mode; templates are planned. See [Status](#status).
+> with the CLI or in agent mode; `init` starts a project from a template. See
+> [Status](#status).
 
 ## Why
 
@@ -60,13 +61,15 @@ The agent runs the CLI for you and asks you to confirm anything that would run c
 machine. You can also ask it to check that everything is safe to install first. Details:
 [docs/agent-mode.md](docs/agent-mode.md).
 
-Planned, starting a new project:
+Starting a new project, or adding agents-setup to an existing one:
 
 ```bash
+npx agents-setup init                                 # the default template
 npx agents-setup init --template gh:you/your-template
 ```
 
-Then ask your agent to write the `AGENTS.md` files and fill in the layers.
+Then ask your agent to write the `AGENTS.md` files and fill in the layers. Details:
+[docs/templates.md](docs/templates.md).
 
 ## Concepts
 
@@ -117,8 +120,8 @@ source. agents-setup makes different choices:
 ## Status
 
 - Early, version 0.x: the format and commands may still change before 1.0.
-- Works today: `install`, `sync`, `approve`, `uninstall`, `status`, `validate` and
-  `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
+- Works today: `init`, `install`, `sync`, `approve`, `uninstall`, `status`, `validate`
+  and `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 
