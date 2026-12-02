@@ -156,6 +156,9 @@ describe("init from a template folder", () => {
       expect(existsSync(join(root, path))).toBe(false);
     }
     expect(result.stdout).toContain("skip .agents/rules/hosts.md: not a regular file");
+    expect(result.stdout).toContain(
+      "Next: ask your agent to fit the AGENTS.md files to this project, then run agents-setup install.",
+    );
     expect(manifest(root).templates[0]).toMatchObject({
       name: "python-backend",
       source: relative(root, template),

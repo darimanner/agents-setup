@@ -48,7 +48,8 @@ npx agents-setup init new-app --dry-run        # in a new folder, showing what i
   files.
 - It writes `.agents/manifest.yaml` and adds `.agents/.state/` to `.gitignore`.
 - Writing the `AGENTS.md` content is left to your agent: ask it to "Write the AGENTS.md
-  files and agent layers for this project".
+  files and agent layers for this project". A template of your own already brings them;
+  ask your agent to fit them to the project.
 
 The manifest records each applied template: its name, source, version, the commit for git
 sources, and the hash of every file it brought.
