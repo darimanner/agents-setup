@@ -8,7 +8,10 @@ export interface HookSpec {
   event: string;
   layer: string;
   match?: string;
-  command: string;
+  command?: string;
+  /** `deny-read` only: repo-relative globs, as in a `RuleSet`. */
+  deny?: string[];
+  allow?: string[];
 }
 
 /**
@@ -52,13 +55,27 @@ try {
   data = JSON.parse(input);
 } catch {}
 const cwd = data && typeof data.cwd === "string" ? data.cwd : root;
+const tool = (data && data.tool_input) || {};
+const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
+
+// Hermes reads a block decision from stdout; the exit code stays 0. Decided by the file, not
+// the session folder, so a session started elsewhere cannot read this repo's secrets either.
+if (spec.event === "deny-read") {
+  if (typeof tool.path !== "string") process.exit(0);
+  const rel = inRepo(tool.path);
+  const hit = (globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
+  if (!outside(rel) && hit(spec.deny) && !hit(spec.allow)) {
+    const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+    process.stdout.write(JSON.stringify({ action: "block", message }));
+  }
+  process.exit(0);
+}
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
 if (outside(relative(real(root), real(cwd)))) process.exit(0);
 if (spec.event !== "after-edit") process.exit(run(spec.command));
 if (!data) process.exit(0);
 
 // Edited files: file_path (Claude Code), path (Hermes), or the patch text (Codex, Hermes).
-const tool = data.tool_input || {};
 const one = typeof tool.file_path === "string" ? tool.file_path : tool.path;
 const patch = typeof tool.command === "string" ? tool.command : tool.patch;
 let paths = [];
@@ -71,7 +88,7 @@ else if (typeof patch === "string") {
 const base = spec.layer === "." ? "" : spec.layer + "/";
 const files = new Set();
 for (const path of paths) {
-  const rel = relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
+  const rel = inRepo(path);
   if (outside(rel) || !rel.startsWith(base)) continue;
   if (spec.match && !globToRegExp(spec.match).test(rel.slice(base.length))) continue;
   files.add(rel);

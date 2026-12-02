@@ -152,6 +152,32 @@ describe("hook runner", () => {
     expect(existsSync(join(root, "ran"))).toBe(true);
   });
 
+  it("blocks Hermes reads of secret files in this repo only", () => {
+    const root = setup({ "api/.env.example": "" }, hookRunnerPath("hermes"));
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const read = (path: string, cwd = root) =>
+      runDirect(root, spec, { cwd, tool_name: "read_file", tool_input: { path } });
+
+    const blocked = read(".env");
+    expect(blocked.status).toBe(0);
+    expect(JSON.parse(blocked.stdout)).toEqual({
+      action: "block",
+      message: "agents-setup: .env is a secret file; ask the user to add an exception",
+    });
+    expect(JSON.parse(read("../.env", join(root, "api")).stdout).message).toContain(" .env ");
+    expect(JSON.parse(read(join(root, "api/.env.prod")).stdout).message).toContain("api/.env.prod");
+    expect(read("api/.env.example").stdout).toBe("");
+    expect(read("notes.md").stdout).toBe("");
+    expect(read(".env", tmpdir()).stdout).toBe("");
+    // The hook is global: a session started elsewhere still may not read this repo's secrets.
+    expect(read(join(root, ".env"), tmpdir()).stdout).toContain('"block"');
+  });
+
   it("reads Hermes edit tools: a path or a patch", () => {
     const root = setup({ "a.md": "", "b.md": "" }, hookRunnerPath("hermes"));
     const spec: HookSpec = {

@@ -27,9 +27,13 @@ describe("hermes adapter", () => {
     expect(approvals).toEqual([]);
     expect(globalSkipped).toEqual({
       file: join(home, "config.yaml"),
-      items: ["mcp docs (.)", "hook fmt (backend): on after-edit runs ruff format {file}"],
+      items: [
+        "mcp docs (.)",
+        "hook fmt (backend): on after-edit runs ruff format {file}",
+        "permissions secrets (.): block reading secret files in this repo",
+      ],
     });
-    expect(warnings[0]).toContain("2 items skipped");
+    expect(warnings[0]).toContain("3 items skipped");
   });
 
   it("merges MCP servers and hooks into the global config with consent", () => {
@@ -49,8 +53,14 @@ describe("hermes adapter", () => {
     expect(entry.matcher).toBe("write_file|patch");
     expect(entry.command).toMatch(/^sh -c '.*' '.*hook-hermes\.mjs' '\{"event":"after-edit"/);
     expect(entry.command).toContain(join(root, hookRunnerPath("hermes")));
-    expect(operations[2]).toMatchObject({ kind: "write", path: hookRunnerPath("hermes") });
-    expect(approvals.map((a) => a.id)).toEqual(["mcp:.:docs", "hook:backend:fmt"]);
+    expect(operations).toContainEqual(
+      expect.objectContaining({ kind: "write", path: hookRunnerPath("hermes") }),
+    );
+    expect(approvals.map((a) => a.id)).toEqual([
+      "mcp:.:docs",
+      "hook:backend:fmt",
+      "permissions:.:secrets",
+    ]);
   });
 
   it("skips global items when Hermes is not set up", () => {
@@ -76,10 +86,64 @@ describe("hermes adapter", () => {
       'Run "hermes skills trust" in this repo once, so Hermes loads .agents/skills',
       'Plugin "tool": install it with hermes plugins install acme/hermes-tool',
       "Skills in web/.agents/skills are skipped: Hermes reads only the root",
+      expect.stringContaining("1 item skipped"),
     ]);
     writeFileSync(join(home, "config.yaml"), `skills:\n  trusted_project_dirs: ["${root}"]\n`);
     expect(planWith(hermes, {}, root).warnings).not.toContain(
       'Run "hermes skills trust" in this repo once, so Hermes loads .agents/skills',
     );
+  });
+});
+
+describe("hermes secret files", () => {
+  it("blocks read_file with a hook and shell reads with deny rules, behind approval", () => {
+    const root = makeRepo({ "api/.env.prod": "x\n" });
+    const plan = planWith(hermes, {}, root, { allowGlobal: true });
+    const file = join(home, "config.yaml");
+    const hook = plan.operations.find(
+      (op) => op.kind === "merge-json-item" && op.key.join(".") === "hooks.pre_tool_call",
+    );
+    expect(hook).toMatchObject({ path: file, id: ".:secrets", approval: "permissions:.:secrets" });
+    const entry = hook?.kind === "merge-json-item" ? (hook.value as Record<string, string>) : {};
+    expect(entry.matcher).toBe("read_file");
+    expect(entry.command).toContain('"event":"deny-read"');
+    expect(entry.command).toContain(join(root, hookRunnerPath("hermes")));
+
+    const deny = plan.operations.flatMap((op) =>
+      op.kind === "merge-json-item" && op.key.join(".") === "approvals.deny" ? [op] : [],
+    );
+    expect(deny.map((op) => op.value)).toEqual(
+      expect.arrayContaining([`*[ /<='"].env`, `*[ /<='"].env[ ;|&)'"]*`, `*[ /<='"].env.prod`]),
+    );
+    expect(deny.every((op) => op.approval === "permissions:.:secrets")).toBe(true);
+    // The exception stays readable from the shell, so its glob has no shell rule.
+    expect(deny.map((op) => String(op.value)).join("\n")).not.toContain(".env.*");
+    expect(plan.operations).toContainEqual(
+      expect.objectContaining({ kind: "write", path: hookRunnerPath("hermes") }),
+    );
+    expect(plan.approvals.map((a) => a.id)).toEqual(["permissions:.:secrets"]);
+    expect(plan.readProtection).toBe("partial");
+  });
+
+  it("writes no shell rule for a name an exception shares", () => {
+    const root = makeRepo({ "secret.txt": "x\n", "keep/secret.txt": "x\n" });
+    const files = {
+      ".agents/permissions.yaml":
+        'read:\n  deny: ["**/secret.txt"]\n  allow: ["keep/secret.txt"]\n',
+    };
+    const plan = planWith(hermes, files, root, { allowGlobal: true });
+    const patterns = plan.operations.flatMap((op) =>
+      op.kind === "merge-json-item" && op.key.join(".") === "approvals.deny" ? [op.value] : [],
+    );
+    expect(patterns.join("\n")).not.toContain("secret.txt");
+  });
+
+  it("lists the block among the skipped items without consent", () => {
+    const plan = planWith(hermes, {});
+    expect(plan.operations).toEqual([]);
+    expect(plan.globalSkipped?.items).toEqual([
+      "permissions secrets (.): block reading secret files in this repo",
+    ]);
+    expect(plan.readProtection).toBe("none");
   });
 });

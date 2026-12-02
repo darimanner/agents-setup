@@ -350,6 +350,9 @@ describe("install for hermes", () => {
     expect(text).toContain("# mine\nmodel: hermes-4\n");
     expect(text).toContain(`# managed by agents-setup for ${root}`);
     expect(text).toContain("on_session_end:");
+    expect(text).toContain("pre_tool_call:");
+    expect(text).toMatch(/approvals:\n\s+deny:\n/);
+    expect(install.stdout).toContain("  secret files: partial\n");
     expect(json(root, ".agents/.state/hermes.json").allowGlobal).toBe(true);
 
     expect((await exec(root, ["uninstall", "--agent", "hermes"])).code).toBe(0);

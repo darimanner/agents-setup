@@ -194,6 +194,10 @@ export function describeItem(item: ApprovalItem): string {
   if (item.kind === "mcp") {
     return `${where}: runs ${[d.command, ...((d.args as string[]) ?? [])].join(" ")}`;
   }
+  if (item.kind === "permissions") {
+    const deny = (d.deny as string[]) ?? [];
+    return `${where}: blocks reading ${plural(deny.length, "secret glob")} in this repo, and shell commands naming them in every Hermes session`;
+  }
   if (item.kind === "hook") {
     const match = d.match ? ` ${String(d.match)}` : "";
     return `${where}: on ${String(d.event)}${match} runs ${String(d.command)}`;

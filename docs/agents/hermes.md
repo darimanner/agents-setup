@@ -46,6 +46,21 @@ Hook events map to `on_session_start`, `pre_tool_call` (the hook's `match` is a 
 expression on the tool name), `post_tool_call` for `write_file` and `patch`, and
 `on_session_end`, which Hermes fires after every turn.
 
+Secret files, with consent and after approval (`permissions:.:secrets`):
+
+- a `pre_tool_call` hook on `read_file` blocks reading a denied file of this repo, from
+  any session folder, and tells the agent to ask for an exception;
+- `approvals.deny` patterns block shell commands that name a denied file, such as
+  `cat .env`, even under `--yolo`. They are global and hold no exceptions, so they match
+  file names in every Hermes session, and a name an exception shares (`.env.*` next to
+  `.env.example`) gets one pattern per existing denied file, or none when the names are
+  equal; the hook still covers it.
+
+Checked on December 3, 2026 with Hermes v0.23.1 on Linux, against a copy of a real global
+config: `hermes hooks test` blocks `read_file` on denied files and lets exceptions through,
+`hermes approvals test` denies `cat` of a denied name with exit code 3, the deny list merges
+into an existing `approvals:` block, and `uninstall` restores the file byte for byte.
+
 ## Limits
 
 - `.hermes.md` or `HERMES.md` replaces the whole `AGENTS.md` chain for Hermes. agents-setup
@@ -59,3 +74,6 @@ expression on the tool name), `post_tool_call` for `write_file` and `patch`, and
 - A hook runs only when Hermes runs inside this repo. Sessions started through the Hermes
   gateway may run from another folder, and then the hook stays silent.
 - No auto-sync yet: run `agents-setup sync` after `git pull`.
+- Secret files are `partial`: `search_files`, `execute_code` scripts and shell commands
+  that build a path (`cat $(ls)`, a script) can still read them. Without consent nothing is
+  installed and `status` says `none`.
