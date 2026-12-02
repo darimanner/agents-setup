@@ -28,6 +28,15 @@ describe("editYaml", () => {
     );
   });
 
+  it("writes no marker when none is given", () => {
+    const out = editYaml(USER, [
+      { kind: "set", key: ["mcp_servers", "docs"], value: { url: "u" } },
+    ]);
+    expect(out).toBe(
+      USER.replace("    command: my-mcp\n", "    command: my-mcp\n  docs:\n    url: u\n"),
+    );
+  });
+
   it("adds a missing top-level key at the end of the file", () => {
     const out = editYaml("a: 1\n", [{ kind: "set", key: ["skills", "x"], value: true }], M);
     expect(out).toBe(`a: 1\n# ${M}\nskills:\n  x: true\n`);

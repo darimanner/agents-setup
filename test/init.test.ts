@@ -3,13 +3,14 @@ import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   statSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
@@ -115,6 +116,30 @@ describe("init with the default template", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("agents-setup add");
   });
+
+  it("never writes through links that point outside the folder", async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    symlinkSync(outside, join(root, ".agents"));
+    symlinkSync(join(outside, "gitignore"), join(root, ".gitignore"));
+
+    const result = await exec(root, "init");
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("a parent folder links outside the repo");
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it("leaves a linked .gitignore alone", async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    symlinkSync(join(outside, "gitignore"), join(root, ".gitignore"));
+
+    const result = await exec(root, "init");
+
+    expect(result.code).toBe(0);
+    expect(readdirSync(outside)).toEqual([]);
+  });
 });
 
 describe("init from a template folder", () => {
@@ -133,7 +158,7 @@ describe("init from a template folder", () => {
     expect(result.stdout).toContain("skip .agents/rules/hosts.md: not a regular file");
     expect(manifest(root).templates[0]).toMatchObject({
       name: "python-backend",
-      source: template,
+      source: relative(root, template),
       version: "0.2.0",
     });
     expect(manifest(root).templates[0].ref).toBeUndefined();

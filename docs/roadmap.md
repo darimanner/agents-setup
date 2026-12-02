@@ -27,12 +27,13 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   that has no adapter by hand, or write the layers for a new project.
 - **First npm release** (0.1.0), so `npx agents-setup` works without a clone. When the CLI
   that auto-sync was installed with is gone, it runs the same version through `npx`.
+- **Templates**: `init` from a local folder, GitHub or any git URL, with a default template
+  that brings the skill; `add` merges a template into one layer of a project by entry
+  name; `template create` turns a project's layers into a template.
 
 ## v1
 
-1. **Templates**: `init` with template sources and the default template, and
-   `template create`, are done; `add` is next.
-2. **1.0**: the format and commands are stable.
+1. **1.0**: the format and commands are stable.
 
 ## After v1
 

@@ -80,7 +80,7 @@ function findPairAt(doc: Document, key: string[]): Pair<Node, Node | null> | und
 class Editor {
   constructor(
     private text: string,
-    private readonly marker: string,
+    private readonly marker: string | undefined,
   ) {}
 
   result(): string {
@@ -88,7 +88,7 @@ class Editor {
   }
 
   private markerLine(indent: number): string {
-    return `${" ".repeat(indent)}# ${this.marker}\n`;
+    return this.marker === undefined ? "" : `${" ".repeat(indent)}# ${this.marker}\n`;
   }
 
   /** From the line before `pos` when it is our marker, to the end of `end`'s line. */
@@ -96,7 +96,9 @@ class Editor {
     let start = lineStart(this.text, pos);
     const indent = pos - start;
     const before = start > 0 ? lineStart(this.text, start - 1) : start;
-    if (this.text.slice(before, start).trim() === `# ${this.marker}`) start = before;
+    if (this.marker !== undefined && this.text.slice(before, start).trim() === `# ${this.marker}`) {
+      start = before;
+    }
     return [start, lineEnd(this.text, end - 1), indent];
   }
 
@@ -196,10 +198,10 @@ class Editor {
 }
 
 /**
- * Applies `edits` to `text`, marking each entry it writes with a `# <marker>` comment.
- * Returns undefined when the file uses a layout this cannot edit in place.
+ * Applies `edits` to `text`, marking each entry it writes with a `# <marker>` comment when
+ * given. Returns undefined when the file uses a layout this cannot edit in place.
  */
-export function editYaml(text: string, edits: YamlEdit[], marker: string): string | undefined {
+export function editYaml(text: string, edits: YamlEdit[], marker?: string): string | undefined {
   const editor = new Editor(text, marker);
   try {
     for (const edit of edits) {

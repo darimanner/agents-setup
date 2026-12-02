@@ -135,4 +135,5 @@ plugins:
 version: 1
 ```
 
-Applying a template adds a `templates:` entry recording its source, version and files.
+Applying a template adds a `templates:` entry recording its source, version and files, and
+`into` when `add` put it in a layer other than the root. See [templates.md](templates.md).

@@ -1,16 +1,20 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  type Stats,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "yaml";
+import { checkPath } from "./apply.js";
 import { isRecord } from "./formats/common.js";
 
 /** A template that cannot be fetched or read; reported without a stack trace. */
@@ -77,6 +81,15 @@ export function fetchTemplate(source: string, cwd: string): FetchedTemplate {
   const dir = resolve(cwd, source);
   if (!isDir(dir)) throw new TemplateError(`Template not found: ${source}`);
   return { dir, cleanup: () => {} };
+}
+
+/**
+ * The source as the manifest records it: a local folder relative to the project, so it still
+ * resolves from there and never carries the home folder of whoever ran the command.
+ */
+export function recordedSource(source: string, cwd: string, project: string): string {
+  if (parseGitSource(source)) return source;
+  return relative(project, resolve(cwd, source)) || ".";
 }
 
 function clone(source: string, url: string, ref = "HEAD", sub = ""): FetchedTemplate {
@@ -163,25 +176,53 @@ export function readTemplate(dir: string): Template {
   return { meta: readMeta(dir), files, skipped };
 }
 
+/** Fetches `source` and reads it as a template; a temporary clone is removed afterwards. */
+export function loadTemplate(source: string, cwd: string): { template: Template; ref?: string } {
+  const fetched = fetchTemplate(source, cwd);
+  try {
+    return { template: readTemplate(fetched.dir), ...(fetched.ref && { ref: fetched.ref }) };
+  } finally {
+    fetched.cleanup();
+  }
+}
+
 export interface CopyPlan {
   write: string[];
   /** Already there with the same content. */
   same: string[];
-  /** The project's own `AGENTS.md`, which a template never replaces. */
+  /** The project's own `AGENTS.md` and `layer.yaml`, which a template never replaces. */
   kept: string[];
   /** Files that exist with other content, or symlinks: nothing is written while any exist. */
   conflicts: string[];
 }
 
-/** Decides what copying the template files into `target` would do; writes nothing. */
+/** Files that describe a layer: the project's version wins over a template's. */
+const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
+
+/** `lstat` for a path about to be written; null when it cannot be, as under a file. */
+export function statForWrite(full: string): Stats | undefined | null {
+  try {
+    return lstatSync(full, { throwIfNoEntry: false });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Decides what copying the template files into `target` would do; writes nothing.
+ * Throws UnsafePathError for a path whose parent folder links outside `target`.
+ */
 export function planCopy(files: Record<string, TemplateFile>, target: string): CopyPlan {
   const plan: CopyPlan = { write: [], same: [], kept: [], conflicts: [] };
+  // A folder that does not exist yet holds no links; an existing one is checked by its real path.
+  const real = existsSync(target) ? realpathSync(target) : undefined;
   for (const [path, file] of Object.entries(files)) {
-    const full = join(target, path);
-    const stat = lstatSync(full, { throwIfNoEntry: false });
-    if (!stat) plan.write.push(path);
+    const full = real ? checkPath(real, path, []) : join(target, path);
+    const stat = statForWrite(full);
+    if (stat === null) plan.conflicts.push(path);
+    else if (!stat) plan.write.push(path);
     else if (stat.isFile() && readFileSync(full).equals(file.data)) plan.same.push(path);
-    else if (stat.isFile() && path.split("/").at(-1) === "AGENTS.md") plan.kept.push(path);
+    else if (stat.isFile() && OWN.test(path)) plan.kept.push(path);
     else plan.conflicts.push(path);
   }
   return plan;
