@@ -131,9 +131,12 @@ export async function initCommand(
   io.stdout(`  ${verb}write .agents/manifest.yaml\n`);
   if (ignoreState(target, dryRun)) io.stdout(`  ${verb}add ${STATE_IGNORE} to .gitignore\n`);
   if (!dryRun) {
-    io.stdout(
-      'Next: ask your agent to "Write the AGENTS.md files and agent layers for this project", then run agents-setup install.\n',
-    );
+    // A custom template already brings layers, written for projects in general.
+    const task =
+      values.template === undefined
+        ? '"Write the AGENTS.md files and agent layers for this project"'
+        : "fit the AGENTS.md files to this project";
+    io.stdout(`Next: ask your agent to ${task}, then run agents-setup install.\n`);
   }
   return 0;
 }
