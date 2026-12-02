@@ -89,7 +89,7 @@ describe("opencode adapter", () => {
     });
     expect(operations).toEqual([]);
     expect(approvals).toEqual([]);
-    expect(warnings).toEqual(["1 hook(s) skipped: hooks for OpenCode are not supported yet"]);
+    expect(warnings).toEqual(["1 hook skipped: hooks for OpenCode are not supported yet"]);
   });
 
   it("leaves skills to OpenCode and warns about nested ones", () => {

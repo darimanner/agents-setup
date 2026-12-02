@@ -1,7 +1,5 @@
 # Security
 
-> Planned behavior. The CLI is in development.
-
 A repo you clone can contain commands that would run on your machine: hooks, MCP servers
 started as local processes, plugins with their own code. agents-setup never installs those
 without your approval, including when it syncs automatically after `git pull`.

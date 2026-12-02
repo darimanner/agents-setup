@@ -1,6 +1,8 @@
 # Formats
 
-> Planned format, version 1. The CLI that reads it is in development.
+> Format version 1, named in the root `.agents/manifest.yaml`. A change that older releases
+> of agents-setup cannot read comes with a new format version, and those releases then ask
+> you to update instead of guessing.
 
 ## Layout
 
@@ -25,6 +27,10 @@ frontend/
 
 Every part of a layer is optional. Add `.agents/.state/` to your `.gitignore`: it holds
 local state for each developer.
+
+A key that a file does not define, such as `evn` instead of `env`, is ignored with a
+warning in `validate`, `install` and `sync`. Skill frontmatter is the exception: skills
+follow the Agent Skills format, and agents add keys of their own.
 
 The layout follows existing conventions on purpose. Several agents already read
 `AGENTS.md` and `.agents/skills/` directly, so for them there is nothing to generate.

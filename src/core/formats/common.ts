@@ -21,6 +21,23 @@ export function isStringMap(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.values(value).every((v) => typeof v === "string");
 }
 
+/** Warns about keys a format does not define: usually a typo that would be ignored silently. */
+export function unknownKeys(
+  file: string,
+  data: Record<string, unknown>,
+  known: readonly string[],
+  where?: string,
+): Diagnostic[] {
+  return Object.keys(data)
+    .filter((key) => !known.includes(key))
+    .map((key) =>
+      warning(
+        file,
+        `${where ? `${where}: unknown` : "Unknown"} key "${key}" is ignored (known: ${known.join(", ")})`,
+      ),
+    );
+}
+
 export function nameProblem(kind: string, name: string): string | undefined {
   return NAME_PATTERN.test(name)
     ? undefined

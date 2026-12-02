@@ -1,3 +1,4 @@
+import { plural } from "../commands/format.js";
 import { approvalId } from "../core/fingerprint.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import type { McpServer, PluginRef } from "../core/types.js";
@@ -87,7 +88,7 @@ function plan(ctx: AdapterContext) {
     }
   }
   if (hooks > 0) {
-    warnings.push(`${hooks} hook(s) skipped: hooks for OpenCode are not supported yet`);
+    warnings.push(`${plural(hooks, "hook")} skipped: hooks for OpenCode are not supported yet`);
   }
 
   return {

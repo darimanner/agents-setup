@@ -1,7 +1,5 @@
 # Scopes
 
-> Planned behavior. The CLI is in development.
-
 A repo often has parts that need different settings: a backend and a frontend, or several
 frontend apps. Scopes let each part carry its own rules, skills, MCP servers, hooks and
 plugins.
