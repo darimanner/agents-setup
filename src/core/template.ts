@@ -1,16 +1,19 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "yaml";
+import { checkPath } from "./apply.js";
 import { isRecord } from "./formats/common.js";
 
 /** A template that cannot be fetched or read; reported without a stack trace. */
@@ -163,6 +166,16 @@ export function readTemplate(dir: string): Template {
   return { meta: readMeta(dir), files, skipped };
 }
 
+/** Fetches `source` and reads it as a template; a temporary clone is removed afterwards. */
+export function loadTemplate(source: string, cwd: string): { template: Template; ref?: string } {
+  const fetched = fetchTemplate(source, cwd);
+  try {
+    return { template: readTemplate(fetched.dir), ...(fetched.ref && { ref: fetched.ref }) };
+  } finally {
+    fetched.cleanup();
+  }
+}
+
 export interface CopyPlan {
   write: string[];
   /** Already there with the same content. */
@@ -173,11 +186,16 @@ export interface CopyPlan {
   conflicts: string[];
 }
 
-/** Decides what copying the template files into `target` would do; writes nothing. */
+/**
+ * Decides what copying the template files into `target` would do; writes nothing.
+ * Throws UnsafePathError for a path whose parent folder links outside `target`.
+ */
 export function planCopy(files: Record<string, TemplateFile>, target: string): CopyPlan {
   const plan: CopyPlan = { write: [], same: [], kept: [], conflicts: [] };
+  // A folder that does not exist yet holds no links; an existing one is checked by its real path.
+  const real = existsSync(target) ? realpathSync(target) : undefined;
   for (const [path, file] of Object.entries(files)) {
-    const full = join(target, path);
+    const full = real ? checkPath(real, path, []) : join(target, path);
     const stat = lstatSync(full, { throwIfNoEntry: false });
     if (!stat) plan.write.push(path);
     else if (stat.isFile() && readFileSync(full).equals(file.data)) plan.same.push(path);

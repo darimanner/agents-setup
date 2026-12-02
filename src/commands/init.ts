@@ -1,11 +1,19 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
+import { checkPath } from "../core/apply.js";
 import { sha256 } from "../core/stable.js";
 import {
   applyCopy,
-  fetchTemplate,
+  loadTemplate,
   planCopy,
   readTemplate,
   type Template,
@@ -42,6 +50,7 @@ function defaultTemplate(): Template {
 /** Adds `.agents/.state/` to `.gitignore` unless a line already covers it; true if changed. */
 function ignoreState(target: string, dryRun: boolean): boolean {
   const file = join(target, ".gitignore");
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
   const covered = text
     .split("\n")
@@ -61,7 +70,8 @@ export async function initCommand(
   if (positionals.length > 1) throw new CommandError("Usage: agents-setup init [dir]");
   const target = resolve(cwd, positionals[0] ?? ".");
   const dryRun = values["dry-run"] === true;
-  if (existsSync(join(target, ".agents", "manifest.yaml"))) {
+  const manifestFile = join(target, ".agents", "manifest.yaml");
+  if (lstatSync(manifestFile, { throwIfNoEntry: false })) {
     throw new CommandError(
       `${target} already uses agents-setup. To bring in a template's items, use agents-setup add.`,
     );
@@ -74,13 +84,7 @@ export async function initCommand(
     if (values.template === undefined) {
       template = defaultTemplate();
     } else {
-      const fetched = fetchTemplate(values.template, cwd);
-      try {
-        template = readTemplate(fetched.dir);
-        ref = fetched.ref;
-      } finally {
-        fetched.cleanup();
-      }
+      ({ template, ref } = loadTemplate(values.template, cwd));
     }
   } catch (error) {
     if (error instanceof TemplateError) throw new CommandError(error.message);
@@ -88,6 +92,7 @@ export async function initCommand(
   }
 
   const plan = planCopy(template.files, target);
+  if (existsSync(target)) checkPath(realpathSync(target), ".agents/manifest.yaml", []);
   if (plan.conflicts.length > 0) {
     io.stdout("init: nothing was written; these files exist with other content:\n");
     for (const path of plan.conflicts) io.stdout(`  ${path}\n`);
@@ -119,7 +124,7 @@ export async function initCommand(
   if (!dryRun) {
     mkdirSync(join(target, ".agents"), { recursive: true });
     applyCopy(template.files, target, plan.write);
-    writeFileSync(join(target, ".agents", "manifest.yaml"), stringify(manifest));
+    writeFileSync(manifestFile, stringify(manifest));
   }
   io.stdout(`  ${verb}write .agents/manifest.yaml\n`);
   if (ignoreState(target, dryRun)) io.stdout(`  ${verb}add ${STATE_IGNORE} to .gitignore\n`);

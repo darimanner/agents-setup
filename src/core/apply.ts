@@ -71,7 +71,7 @@ function lstatOrUndefined(abs: string): Stats | undefined {
  * Lexical checks plus the real location of the nearest existing ancestor. An absolute path is
  * allowed only when it is one of the adapter's `external` files.
  */
-function checkPath(root: string, path: string, external: string[]): string {
+export function checkPath(root: string, path: string, external: string[]): string {
   if (isAbsolute(path) && external.includes(path)) return path;
   if (isAbsolute(path) || path.split("/").includes("..")) {
     throw new UnsafePathError(path, "paths must be relative and stay inside the repo");

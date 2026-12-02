@@ -3,6 +3,7 @@ import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   statSync,
@@ -114,6 +115,30 @@ describe("init with the default template", () => {
     const result = await exec(root, "init");
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("agents-setup add");
+  });
+
+  it("never writes through links that point outside the folder", async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    symlinkSync(outside, join(root, ".agents"));
+    symlinkSync(join(outside, "gitignore"), join(root, ".gitignore"));
+
+    const result = await exec(root, "init");
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("a parent folder links outside the repo");
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it("leaves a linked .gitignore alone", async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    symlinkSync(join(outside, "gitignore"), join(root, ".gitignore"));
+
+    const result = await exec(root, "init");
+
+    expect(result.code).toBe(0);
+    expect(readdirSync(outside)).toEqual([]);
   });
 });
 

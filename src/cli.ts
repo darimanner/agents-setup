@@ -1,4 +1,5 @@
 import { type ParseArgsConfig, parseArgs } from "node:util";
+import { addCommand, addOptions } from "./commands/add.js";
 import { approveCommand, approveOptions } from "./commands/approve.js";
 import { initCommand, initOptions } from "./commands/init.js";
 import { installCommand, installOptions } from "./commands/install.js";
@@ -9,6 +10,7 @@ import { syncCommand, syncOptions } from "./commands/sync.js";
 import { templateCommand, templateOptions } from "./commands/template.js";
 import { uninstallCommand, uninstallOptions } from "./commands/uninstall.js";
 import { validateCommand } from "./commands/validate.js";
+import { UnsafePathError } from "./core/apply.js";
 import { NotAGitRepoError } from "./core/repo.js";
 import { type Io, processIo } from "./io.js";
 import { VERSION } from "./version.js";
@@ -23,6 +25,8 @@ One agent-neutral config for every coding agent.
 Commands:
   init [dir]     Start using agents-setup in a project, from a template
                  --template <path|gh:owner/repo[/dir][@ref]|git url>  --dry-run
+  add <source>   Bring a template's items into one layer of this project
+                 --into <layer>  --dry-run
   install        Set up an agent from this repo's layers
                  --agent <id>  --scope <path|all>  --yes  --dry-run  --force  --no-auto-sync  --allow-global
   sync           Apply changes from the repo to installed agents
@@ -64,6 +68,7 @@ const COMMANDS: Record<string, Command> = {
   validate: { options: {}, handler: (_v, cwd, io) => validateCommand(cwd, io) },
   skill: { options: skillOptions, positionals: true, handler: skillCommand },
   init: { options: initOptions, positionals: true, handler: initCommand },
+  add: { options: addOptions, positionals: true, handler: addCommand },
   template: { options: templateOptions, positionals: true, handler: templateCommand },
 };
 
@@ -109,7 +114,11 @@ export async function run(
   try {
     return await command.handler(values as never, cwd, io, positionals);
   } catch (error) {
-    if (error instanceof NotAGitRepoError || error instanceof CommandError) {
+    if (
+      error instanceof NotAGitRepoError ||
+      error instanceof CommandError ||
+      error instanceof UnsafePathError
+    ) {
       io.stderr(`${error.message}\n`);
       return 1;
     }
