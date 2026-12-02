@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { type ParseArgsConfig, parseArgs } from "node:util";
 import { approveCommand, approveOptions } from "./commands/approve.js";
 import { installCommand, installOptions } from "./commands/install.js";
@@ -10,11 +9,10 @@ import { uninstallCommand, uninstallOptions } from "./commands/uninstall.js";
 import { validateCommand } from "./commands/validate.js";
 import { NotAGitRepoError } from "./core/repo.js";
 import { type Io, processIo } from "./io.js";
+import { VERSION } from "./version.js";
 
 export type { Io } from "./io.js";
-
-// Resolves from both src/ (tests) and dist/ (built bin): package.json is one level up.
-export const VERSION: string = createRequire(import.meta.url)("../package.json").version;
+export { VERSION };
 
 const USAGE = `Usage: agents-setup <command> [options]
 
