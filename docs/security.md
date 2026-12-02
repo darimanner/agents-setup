@@ -48,7 +48,7 @@ agent, and `install` and `status` say it for each one:
 | Agent       | How                                     | Level       |
 | ----------- | --------------------------------------- | ----------- |
 | Claude Code | `Read(...)` rules in `permissions.deny` | hard        |
-| Codex       | not yet                                 | unsupported |
+| Codex       | a permission profile with deny globs    | hard        |
 | OpenCode    | not yet                                 | unsupported |
 | Hermes      | not yet                                 | unsupported |
 
@@ -59,9 +59,9 @@ agent, and `install` and `status` say it for each one:
 - **advisory**: the agent is told to stay away, but nothing stops it.
 - **unsupported**: nothing in the project can stop it.
 
-Claude Code always lets a deny win over an allow, so where an exception sits under a broad
-glob, such as `.env.example` under `.env.*`, agents-setup writes one rule per existing file
-instead. A matching file created later stays readable until the next `sync`.
+Claude Code and Codex always let a deny win over an allow, so where an exception sits under
+a broad glob, such as `.env.example` under `.env.*`, agents-setup writes one rule per
+existing file instead. A matching file created later stays readable until the next `sync`.
 
 ## What agents-setup writes
 

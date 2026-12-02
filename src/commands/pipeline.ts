@@ -171,6 +171,11 @@ export function execute(
     contentHash: prepared.contentHash,
     external: prepared.adapter.externalFiles?.() ?? [],
   });
+  const carrier = plan.readProtectionFile;
+  if (carrier && report.skipped.some((s) => s.path === carrier)) {
+    plan.readProtection = "none";
+    plan.warnings.push(`${carrier} was skipped, so secret files are not denied`);
+  }
   if (plan.readProtection) state.readProtection = plan.readProtection;
   if (prepared.allowGlobal) state.allowGlobal = true;
   if (!prepared.autoSync) state.autoSync = false;

@@ -7,8 +7,9 @@ import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
 import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
+import { expandForExceptions, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
-import { isLinkedWorktree } from "../core/repo.js";
+import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
 import type { HookEvent, McpServer, PluginRef, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -131,6 +132,53 @@ function isTrusted(config: Record<string, unknown>, root: string): boolean {
   return isRecord(project) && project.trust_level === "trusted";
 }
 
+const PROFILE = "agents-setup";
+
+/** Why a project permission profile would not take effect, or undefined when it would. */
+function profileBlocked(root: string, user: Record<string, unknown>): string | undefined {
+  let project: Record<string, unknown> = {};
+  try {
+    project = parseToml(readFileSync(join(root, CONFIG), "utf8"));
+  } catch {}
+  const own = (config: Record<string, unknown>) =>
+    config.default_permissions !== undefined && config.default_permissions !== PROFILE;
+  if (own(project)) return `${CONFIG} sets its own default_permissions`;
+  if (own(user)) return "your Codex config sets its own default_permissions";
+  // Codex drops permission profiles once sandbox_mode is set anywhere.
+  if (project.sandbox_mode !== undefined) return `${CONFIG} sets sandbox_mode`;
+  if (user.sandbox_mode !== undefined) return "your Codex config sets sandbox_mode";
+  return undefined;
+}
+
+/**
+ * A profile that extends the default workspace one with deny rules. A path rule cannot
+ * reopen a file under a deny glob, so such globs become file lists (checked with 0.172.0).
+ */
+function permissionOps(ctx: AdapterContext, warnings: string[]): Operation[] {
+  const rules = ruleSet(ctx.contents);
+  const reads = expandForExceptions(rules, listMatchingFiles(ctx.root, rules.deny));
+  for (const glob of reads.expanded) {
+    warnings.push(
+      `Codex: ${glob} is enforced per file because of an exception; run agents-setup sync after adding such a file`,
+    );
+  }
+  const merge = (key: string[], value: unknown): Operation => ({
+    kind: "merge-json",
+    path: CONFIG,
+    key,
+    value,
+  });
+  return [
+    merge(["default_permissions"], PROFILE),
+    merge(["permissions", PROFILE, "extends"], ":workspace"),
+    // Globs apply from each workspace root, which is the start folder unless listed here.
+    merge(["permissions", PROFILE, "workspace_roots", ctx.root], true),
+    ...[...reads.globs, ...reads.files].map((path) =>
+      merge(["permissions", PROFILE, "filesystem", ":workspace_roots", path], "deny"),
+    ),
+  ];
+}
+
 function plan(ctx: AdapterContext) {
   const operations: Operation[] = [];
   const warnings: string[] = [];
@@ -233,6 +281,10 @@ function plan(ctx: AdapterContext) {
       );
     }
   }
+  const blocked = profileBlocked(ctx.root, user);
+  if (blocked) warnings.push(`Codex: ${blocked}, so secret files are not denied there`);
+  else operations.push(...permissionOps(ctx, warnings));
+
   if (operations.some((op) => op.path === CONFIG) && !isTrusted(user, ctx.root)) {
     warnings.push(
       `Codex reads ${CONFIG} only in trusted projects: trust this folder when Codex asks`,
@@ -242,7 +294,8 @@ function plan(ctx: AdapterContext) {
   return {
     agent: "codex" as const,
     scopes: ctx.scopes,
-    readProtection: "unsupported" as const,
+    readProtection: blocked ? ("none" as const) : ("hard" as const),
+    readProtectionFile: CONFIG,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,

@@ -47,6 +47,8 @@ export interface Plan {
   scopes: string[];
   /** Set by adapters; absent for the plans uninstall builds. */
   readProtection?: ReadProtection;
+  /** The file that carries the deny rules; skipping it leaves secret files open. */
+  readProtectionFile?: string;
   operations: Operation[];
   approvals: ApprovalItem[];
   warnings: string[];
