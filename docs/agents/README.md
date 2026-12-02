@@ -19,6 +19,7 @@ agents-setup never creates `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`,
 
 ## Agents without an adapter
 
-Antigravity CLI, Kimi and others are planned after v1. Until then, ask the agent to set up the
+Cursor, GitHub Copilot, Antigravity, Kimi and others are on the [roadmap](../roadmap.md).
+Until then, ask the agent to set up the
 project: it follows the `agents-setup` skill and maps the layers by hand where it can. See
 [agent mode](../agent-mode.md).

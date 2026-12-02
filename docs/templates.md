@@ -115,4 +115,4 @@ npx agents-setup add gh:you/python-backend --dry-run
 ## Coming next
 
 `template update`, to pull a newer version of an applied template into a project, is
-planned after v1. The manifest already records what it will need.
+planned for 1.3. The manifest already records what it will need.

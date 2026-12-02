@@ -36,6 +36,10 @@ update in the next session.
   and warns when it finds one.
 - Rules are copies, not links: Claude Code does not load linked rules that use `paths`.
   Edit the source in `.agents/rules/`; `sync` updates the copy.
+- MCP servers go to the root `.mcp.json`, for every selected scope. Claude Code reads a
+  folder's `.mcp.json` only when it starts in that folder or below, and a session started
+  at the root never loads one from a sub-folder, even after it works there (checked with
+  Claude Code 2.1.334).
 - Settings in `.claude/settings.local.json` (hooks, enabled MCP servers, plugins) apply
   after you trust the folder in Claude Code.
 - In a linked git worktree, Claude Code may use the local settings file of the main
