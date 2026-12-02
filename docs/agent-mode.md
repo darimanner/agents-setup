@@ -14,9 +14,6 @@ your machine is approved.
 npx agents-setup skill install --agent claude-code
 ```
 
-Until the first npm release, run it from a clone: `node /path/to/agents-setup/dist/main.js`,
-and tell your agent to run the CLI the same way.
-
 This copies the skill into the folder your agent reads skills from in your home directory,
 so it works in every project:
 

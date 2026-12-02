@@ -4,9 +4,8 @@ One agent-neutral config for every coding agent. Share rules, skills, MCP server
 and plugins with your team through one folder in the repo, scoped to the parts of the
 codebase they belong to.
 
-> **Status:** in development and not published to npm yet. Claude Code, Codex, OpenCode
-> and Hermes Agent work today from a clone, with the CLI or in agent mode; templates are
-> planned. See [Status](#status).
+> **Status:** early, version 0.x. Claude Code, Codex, OpenCode and Hermes Agent work today,
+> with the CLI or in agent mode; templates are planned. See [Status](#status).
 
 ## Why
 
@@ -30,7 +29,7 @@ each developer's machine. The generated files are never committed.
 
 ## Quick start
 
-With the CLI (from a clone until the first npm release: `node /path/to/agents-setup/dist/main.js`):
+With the CLI (Node.js 22 or later):
 
 ```bash
 npx agents-setup install --agent claude-code --scope frontend
@@ -117,9 +116,9 @@ source. agents-setup makes different choices:
 
 ## Status
 
-- In development; not published to npm.
-- Works today, from a clone: `install`, `sync`, `approve`, `uninstall`, `status`,
-  `validate` and `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
+- Early, version 0.x: the format and commands may still change before 1.0.
+- Works today: `install`, `sync`, `approve`, `uninstall`, `status`, `validate` and
+  `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

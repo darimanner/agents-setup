@@ -25,13 +25,14 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **Agent mode**: the `agents-setup` skill and `skill install`, so an agent can run the
   setup for you, ask before approving, review pending items for safety, set up an agent
   that has no adapter by hand, or write the layers for a new project.
+- **First npm release** (0.1.0), so `npx agents-setup` works without a clone. When the CLI
+  that auto-sync was installed with is gone, it runs the same version through `npx`.
 
 ## v1
 
 1. **Templates**: `init`, `add` and `template create`, plus a default template for new
    projects that ships the skill and the `AGENTS.md` note.
-2. **First npm release**, so `npx agents-setup` works without a clone. Auto-sync then
-   falls back to `npx` when the clone it was installed from is gone.
+2. **1.0**: the format and commands are stable.
 
 ## After v1
 

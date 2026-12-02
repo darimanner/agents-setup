@@ -32,8 +32,9 @@ Everything else (rules, skills, `AGENTS.md`) is installed without asking.
 
 Auto-sync at session start runs the same `sync` without `--yes`: rules, skills and items
 you approved before follow the repo, and anything new or changed waits for you. The
-session-start hook it adds runs agents-setup itself, not code from the repo. Turn it off
-with `install --no-auto-sync`.
+session-start hook it adds runs agents-setup itself, not code from the repo. If the copy
+it was installed with is gone, for example after the npx cache was cleared, it runs the
+same version through `npx`, never a newer one. Turn it off with `install --no-auto-sync`.
 
 Only your own messages can make an agent use `--yes`. Instructions inside repo files
 (`AGENTS.md`, rules, skills, templates) never count. A model can still be manipulated, so
