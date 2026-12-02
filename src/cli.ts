@@ -6,6 +6,7 @@ import { CommandError } from "./commands/pipeline.js";
 import { skillCommand, skillOptions } from "./commands/skill.js";
 import { statusCommand } from "./commands/status.js";
 import { syncCommand, syncOptions } from "./commands/sync.js";
+import { templateCommand, templateOptions } from "./commands/template.js";
 import { uninstallCommand, uninstallOptions } from "./commands/uninstall.js";
 import { validateCommand } from "./commands/validate.js";
 import { NotAGitRepoError } from "./core/repo.js";
@@ -35,6 +36,9 @@ Commands:
   skill install  Install the agents-setup skill in your home folder, so your agent can
                  run the setup for you
                  --agent <id>
+  template create <out-dir>
+                 Turn a layer and the layers under it into a template folder
+                 --layer <path>  --dry-run
 
 Options:
   -h, --help     Show this help
@@ -60,6 +64,7 @@ const COMMANDS: Record<string, Command> = {
   validate: { options: {}, handler: (_v, cwd, io) => validateCommand(cwd, io) },
   skill: { options: skillOptions, positionals: true, handler: skillCommand },
   init: { options: initOptions, positionals: true, handler: initCommand },
+  template: { options: templateOptions, positionals: true, handler: templateCommand },
 };
 
 const GLOBAL: Options = {
