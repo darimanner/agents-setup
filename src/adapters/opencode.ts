@@ -94,6 +94,7 @@ function plan(ctx: AdapterContext) {
   return {
     agent: "opencode" as const,
     scopes: ctx.scopes,
+    readProtection: "unsupported" as const,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,

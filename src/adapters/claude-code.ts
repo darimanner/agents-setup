@@ -217,6 +217,7 @@ function plan(ctx: AdapterContext) {
   return {
     agent: "claude-code" as const,
     scopes: ctx.scopes,
+    readProtection: "hard" as const,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
