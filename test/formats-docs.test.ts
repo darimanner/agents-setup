@@ -90,8 +90,15 @@ describe("manifest and layer.yaml", () => {
   });
 
   it("rejects other versions", () => {
+    const diagnostics = parseManifest(".agents/manifest.yaml", "version: 0\n");
+    expect(diagnostics[0]?.message).toBe("Unsupported format version 0");
+  });
+
+  it("points to a newer CLI for a newer version", () => {
     const diagnostics = parseManifest(".agents/manifest.yaml", "version: 2\n");
-    expect(diagnostics[0]?.message).toBe("Unsupported format version 2");
+    expect(diagnostics[0]?.message).toBe(
+      "Format version 2 needs a newer agents-setup: run npx agents-setup@latest",
+    );
   });
 
   it("reads a layer description", () => {

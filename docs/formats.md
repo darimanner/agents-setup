@@ -1,6 +1,8 @@
 # Formats
 
-> Format version 1, named in the root `.agents/manifest.yaml`.
+> Format version 1, named in the root `.agents/manifest.yaml`. A change that older releases
+> of agents-setup cannot read comes with a new format version, and those releases then ask
+> you to update instead of guessing.
 
 ## Layout
 

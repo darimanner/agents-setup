@@ -7,6 +7,14 @@ export function parseManifest(file: string, text: string): Diagnostic[] {
   const { data, diagnostic } = parseYamlFile(file, text);
   if (diagnostic) return [diagnostic];
   if (!isRecord(data)) return [error(file, "manifest.yaml must be a mapping")];
+  if (typeof data.version === "number" && data.version > FORMAT_VERSION) {
+    return [
+      error(
+        file,
+        `Format version ${data.version} needs a newer agents-setup: run npx agents-setup@latest`,
+      ),
+    ];
+  }
   if (data.version !== FORMAT_VERSION) {
     return [error(file, `Unsupported format version ${String(data.version)}`)];
   }
