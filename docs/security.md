@@ -41,8 +41,11 @@ for repos you do not trust, approve in your own terminal.
 
 ## What agents-setup writes
 
-- Only into each agent's project or local scope. Generated files are excluded through
-  `.git/info/exclude`, so your install never changes files your teammates see.
+- `skill install` copies the `agents-setup` skill into your agent's skills folder in your
+  home directory, only when you run it, and never replaces a copy you changed.
+- Everything else goes only into each agent's project or local scope. Generated files are
+  excluded through `.git/info/exclude`, so your install never changes files your teammates
+  see.
 - It never overwrites a file it did not create. In shared config files it merges only the
   keys it owns and leaves the rest as it was. `uninstall` removes exactly what it wrote.
 - If a target file is tracked by git, it is left alone.

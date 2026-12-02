@@ -5,8 +5,8 @@ and plugins with your team through one folder in the repo, scoped to the parts o
 codebase they belong to.
 
 > **Status:** in development and not published to npm yet. Claude Code, Codex, OpenCode
-> and Hermes Agent work today from a clone; agent mode and templates are planned. See
-> [Status](#status).
+> and Hermes Agent work today from a clone, with the CLI or in agent mode; templates are
+> planned. See [Status](#status).
 
 ## Why
 
@@ -52,12 +52,14 @@ Claude Code and Codex sync on their own. A session-start hook asks git whether a
 `AGENTS.md` or `.agents/` file changed, which takes milliseconds and needs neither Node nor
 the network, and runs `sync` only then. Turn it off with `install --no-auto-sync`.
 
-Planned, with your agent, in plain words:
+Or with your agent, in plain words, once it has the skill
+(`npx agents-setup skill install --agent claude-code`):
 
 > Set up this project for me. I work on the frontend.
 
 The agent runs the CLI for you and asks you to confirm anything that would run code on your
-machine. You can also ask it to check that everything is safe to install first.
+machine. You can also ask it to check that everything is safe to install first. Details:
+[docs/agent-mode.md](docs/agent-mode.md).
 
 Planned, starting a new project:
 
@@ -116,8 +118,8 @@ source. agents-setup makes different choices:
 ## Status
 
 - In development; not published to npm.
-- Works today, from a clone: `install`, `sync`, `approve`, `uninstall`, `status` and
-  `validate`, for Claude Code, Codex, OpenCode and Hermes Agent.
+- Works today, from a clone: `install`, `sync`, `approve`, `uninstall`, `status`,
+  `validate` and `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

@@ -22,15 +22,15 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   it off.
 - **Hermes Agent adapter**: MCP servers and hooks in its global config, only with consent,
   edited in place so the rest of the file stays byte for byte.
+- **Agent mode**: the `agents-setup` skill and `skill install`, so an agent can run the
+  setup for you, ask before approving, review pending items for safety, set up an agent
+  that has no adapter by hand, or write the layers for a new project.
 
 ## v1
 
-1. **Agent mode**: the `agents-setup` skill and protocol, so an agent can run the setup for
-   you, ask before approving, or review the plan for safety first
-   (`approve --list --json`).
-2. **Templates**: `init`, `add` and `template create`, plus a default template for new
-   projects.
-3. **First npm release**, so `npx agents-setup` works without a clone. Auto-sync then
+1. **Templates**: `init`, `add` and `template create`, plus a default template for new
+   projects that ships the skill and the `AGENTS.md` note.
+2. **First npm release**, so `npx agents-setup` works without a clone. Auto-sync then
    falls back to `npx` when the clone it was installed from is gone.
 
 ## After v1
