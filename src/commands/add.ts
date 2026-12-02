@@ -1,20 +1,33 @@
-import { lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { checkPath } from "../core/apply.js";
 import { isRecord } from "../core/formats/common.js";
 import { parseManifest } from "../core/formats/manifest.js";
-import { layerPrefix } from "../core/load.js";
-import { findRepoRoot } from "../core/repo.js";
+import { discoverLayers } from "../core/layers.js";
+import { layerPrefix, loadLayers } from "../core/load.js";
+import { findRepoRoot, listRepoFiles } from "../core/repo.js";
 import { sha256 } from "../core/stable.js";
 import {
   applyCopy,
   loadTemplate,
   planCopy,
+  recordedSource,
+  statForWrite,
   type Template,
   TemplateError,
   type TemplateFile,
 } from "../core/template.js";
+import { validateLayers } from "../core/validate.js";
 import { mergeable, mergeEntries } from "../core/yaml-merge.js";
 import type { Io } from "../io.js";
 import { CommandError } from "./pipeline.js";
@@ -40,6 +53,33 @@ function readManifest(file: string): Record<string, unknown> {
   const [problem] = parseManifest(".agents/manifest.yaml", text);
   if (problem) throw new CommandError(`${problem.file}: ${problem.message}`);
   return parse(text) as Record<string, unknown>;
+}
+
+/**
+ * Errors the template would bring: problems in its own layers, and names that clash with
+ * another layer of the project. The template's layers are loaded from a scratch copy.
+ */
+function layerErrors(root: string, files: Record<string, TemplateFile>, into: string) {
+  const projectFiles = listRepoFiles(root);
+  const ours = loadLayers(root, projectFiles, discoverLayers(projectFiles)).contents;
+  const scratch = mkdtempSync(join(tmpdir(), "agents-setup-add-"));
+  try {
+    const paths = Object.keys(files);
+    applyCopy(files, scratch, paths);
+    const layers = discoverLayers(paths).filter(
+      (l) => into === "." || l === into || l.startsWith(`${into}/`),
+    );
+    const theirs = loadLayers(scratch, paths, layers);
+    // Within a layer the merge already compared entries by name; here only other layers count.
+    const others = ours.filter((c) => !layers.includes(c.meta.path));
+    const before = new Set(validateLayers(others).map((d) => d.message));
+    const clashes = validateLayers([...others, ...theirs.contents]);
+    return [...theirs.diagnostics, ...clashes.filter((d) => !before.has(d.message))].filter(
+      (d) => d.level === "error",
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 /** `add`: brings a template's files into one layer of an existing project, all or nothing. */
@@ -73,13 +113,15 @@ export async function addCommand(
 
   // Project paths: the template's files go under the target layer.
   const prefix = layerPrefix(into);
+  const mapped: Record<string, TemplateFile> = {};
   const copies: Record<string, TemplateFile> = {};
   const merges: { path: string; text: string; added: string[] }[] = [];
   const conflicts: string[] = [];
   for (const [path, file] of Object.entries(template.files)) {
     const target = prefix + path;
     const full = checkPath(root, target, []);
-    if (mergeable(path) && lstatSync(full, { throwIfNoEntry: false })?.isFile()) {
+    mapped[target] = file;
+    if (mergeable(path) && statForWrite(full)?.isFile()) {
       const merge = mergeEntries(target, readFileSync(full, "utf8"), file.data.toString("utf8"));
       const { text, added } = merge;
       conflicts.push(...merge.conflicts);
@@ -89,7 +131,10 @@ export async function addCommand(
     }
   }
   const plan = planCopy(copies, root);
-  conflicts.push(...plan.conflicts.map((path) => `${path}: exists with other content`));
+  for (const path of plan.conflicts) {
+    conflicts.push(`${path}: exists with other content or is not a regular file`);
+  }
+  for (const d of layerErrors(root, mapped, into)) conflicts.push(`${d.file}: ${d.message}`);
   if (conflicts.length > 0) {
     io.stdout("add: nothing was written; these conflict with the template:\n");
     for (const conflict of conflicts) io.stdout(`  ${conflict}\n`);
@@ -109,7 +154,7 @@ export async function addCommand(
   const kept = new Set(plan.kept);
   const entry = {
     name: template.meta.name,
-    source,
+    source: recordedSource(source, cwd, root),
     ...(ref && { ref }),
     ...(template.meta.version && { version: template.meta.version }),
     ...(into !== "." && { into }),
@@ -120,9 +165,9 @@ export async function addCommand(
         .map((path) => [path, sha256(template.files[path]?.data ?? "")]),
     ),
   };
-  // Adding the same template to the same layer again replaces its entry.
+  // Adding the same source to the same layer again replaces its entry.
   const others = (Array.isArray(manifest.templates) ? manifest.templates : []).filter(
-    (t) => !(isRecord(t) && t.name === entry.name && (t.into ?? ".") === into),
+    (t) => !(isRecord(t) && t.source === entry.source && (t.into ?? ".") === into),
   );
 
   applyCopy(copies, root, plan.write);

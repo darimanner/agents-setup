@@ -10,7 +10,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
@@ -158,7 +158,7 @@ describe("init from a template folder", () => {
     expect(result.stdout).toContain("skip .agents/rules/hosts.md: not a regular file");
     expect(manifest(root).templates[0]).toMatchObject({
       name: "python-backend",
-      source: template,
+      source: relative(root, template),
       version: "0.2.0",
     });
     expect(manifest(root).templates[0].ref).toBeUndefined();

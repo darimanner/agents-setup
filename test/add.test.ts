@@ -7,7 +7,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
@@ -36,7 +36,7 @@ const TEMPLATE_MCP =
 const TEMPLATE_HOOKS =
   'hooks:\n  format:\n    event: after-edit\n    match: "**/*.py"\n    command: uv run ruff format {file}\n';
 
-function makeTemplate(): string {
+function makeTemplate(extra: Record<string, string> = {}): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-add-")));
   writeFiles(dir, {
     "template.yaml": "name: python-backend\nversion: 0.2.0\n",
@@ -46,6 +46,7 @@ function makeTemplate(): string {
     ".agents/hooks.yaml": TEMPLATE_HOOKS,
     ".agents/plugins.yaml":
       "plugins:\n  claude-code:\n    - name: superpowers\n      marketplace: claude-plugins-official\n  opencode:\n    - name: opencode-wakatime\n",
+    ...extra,
   });
   return dir;
 }
@@ -85,7 +86,11 @@ describe("add", () => {
     expect(result.stdout).toContain("keep your AGENTS.md");
 
     const [entry] = manifest(root).templates;
-    expect(entry).toMatchObject({ name: "python-backend", source: template, version: "0.2.0" });
+    expect(entry).toMatchObject({
+      name: "python-backend",
+      source: relative(root, template),
+      version: "0.2.0",
+    });
     expect(entry.into).toBeUndefined();
     expect(entry.files[".agents/mcp.yaml"]).toBe(sha256(TEMPLATE_MCP));
     expect(entry.files["AGENTS.md"]).toBeUndefined();
@@ -175,6 +180,78 @@ describe("add", () => {
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("--into must be a folder in this repo");
     }
+  });
+
+  it("writes nothing when a name clashes with another layer", async () => {
+    const root = project({
+      ".agents/mcp.yaml": "servers:\n  postgres:\n    transport: stdio\n    command: other\n",
+    });
+
+    const result = await exec(root, "add", makeTemplate(), "--into", "backend");
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain('MCP server "postgres" in layer backend differs');
+    expect(existsSync(join(root, "backend/.agents"))).toBe(false);
+  });
+
+  it("refuses a template with errors, such as a token in plain text", async () => {
+    const template = makeTemplate({
+      ".agents/mcp.yaml":
+        "servers:\n  a: { transport: stdio, command: x, env: { KEY: sk-live-0123456789abcdefghij } }\n",
+    });
+
+    const root = project();
+
+    const result = await exec(root, "add", template, "--into", "backend");
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("backend/.agents/mcp.yaml:");
+    expect(existsSync(join(root, "backend/.agents"))).toBe(false);
+  });
+
+  it("fills an empty plugin list and takes names that look like object keys", async () => {
+    const root = project({
+      ".agents/plugins.yaml": "plugins:\n  claude-code: []\n",
+      ".agents/mcp.yaml": "servers: {}\n",
+    });
+    const template = makeTemplate({
+      ".agents/mcp.yaml": "servers:\n  constructor:\n    transport: stdio\n    command: x\n",
+    });
+
+    const result = await exec(root, "add", template);
+
+    expect(result.code).toBe(0);
+    expect(parse(read(root, ".agents/plugins.yaml")).plugins["claude-code"]).toHaveLength(1);
+    expect(Object.keys(parse(read(root, ".agents/mcp.yaml")).servers)).toEqual(["constructor"]);
+  });
+
+  it("reports plugins that are not a list in the template", async () => {
+    const template = makeTemplate({
+      ".agents/plugins.yaml": "plugins:\n  claude-code: superpowers\n",
+    });
+
+    const result = await exec(project(), "add", template);
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("the template's plugins.claude-code is not a list");
+  });
+
+  it("reports a path under a file instead of failing", async () => {
+    const root = project({ ".agents/rules": "not a folder\n" });
+
+    const result = await exec(root, "add", makeTemplate());
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain(".agents/rules/style.md: exists with other content");
+  });
+
+  it("keeps entries of another template with the same name", async () => {
+    const root = project();
+
+    await exec(root, "add", makeTemplate());
+    await exec(root, "add", makeTemplate({ ".agents/rules/extra.md": "- More.\n" }));
+
+    expect(manifest(root).templates).toHaveLength(2);
   });
 
   it("refuses to write through a folder that links outside the repo", async () => {

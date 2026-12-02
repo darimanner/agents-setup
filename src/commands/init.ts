@@ -16,6 +16,8 @@ import {
   loadTemplate,
   planCopy,
   readTemplate,
+  recordedSource,
+  statForWrite,
   type Template,
   TemplateError,
 } from "../core/template.js";
@@ -71,7 +73,7 @@ export async function initCommand(
   const target = resolve(cwd, positionals[0] ?? ".");
   const dryRun = values["dry-run"] === true;
   const manifestFile = join(target, ".agents", "manifest.yaml");
-  if (lstatSync(manifestFile, { throwIfNoEntry: false })) {
+  if (statForWrite(manifestFile) !== undefined) {
     throw new CommandError(
       `${target} already uses agents-setup. To bring in a template's items, use agents-setup add.`,
     );
@@ -112,7 +114,7 @@ export async function initCommand(
     templates: [
       {
         name: template.meta.name,
-        source,
+        source: values.template === undefined ? source : recordedSource(source, cwd, target),
         ...(ref && { ref }),
         ...(version && { version }),
         files: Object.fromEntries(

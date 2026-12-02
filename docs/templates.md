@@ -89,17 +89,23 @@ npx agents-setup add gh:you/python-backend --into backend   # into backend/
 npx agents-setup add gh:you/python-backend --dry-run
 ```
 
-- The template's files go under the layer given with `--into`, a folder of the repo. It
-  becomes a layer if it was not one.
+- The template's files go under the layer given with `--into`: a folder path from the repo
+  root, like a scope. It becomes a layer if it was not one.
 - `mcp.yaml`, `hooks.yaml` and `plugins.yaml` merge by name: the template's MCP servers,
   hooks and plugin references are added to the project's files, and everything already
   there, comments included, stays as it was. An entry that is already there with the same
   definition is fine.
-- Nothing is overwritten. An entry with the same name and another definition, or any other
-  file that exists with other content, stops the run: nothing is written and `add` lists
-  the conflicts. Your own `AGENTS.md` is kept.
+- Nothing is overwritten. These stop the run, and then nothing is written and `add` lists
+  them:
+  - an entry with the same name and another definition;
+  - any other file that exists with other content;
+  - a skill or MCP server whose name another layer uses for something else;
+  - an error in the template itself, such as a token written in plain text.
+
+  Your own `AGENTS.md` is kept.
 - The manifest gets an entry for the template, with `into` for a layer other than the
-  root. Adding the same template to the same layer again replaces its entry.
+  root. A local folder is recorded relative to the project. Adding the same source to the
+  same layer again replaces its entry.
 - Then run `agents-setup sync`. New hooks, MCP servers and plugins wait for your approval
   as usual.
 

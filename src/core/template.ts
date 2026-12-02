@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  type Stats,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,6 +81,15 @@ export function fetchTemplate(source: string, cwd: string): FetchedTemplate {
   const dir = resolve(cwd, source);
   if (!isDir(dir)) throw new TemplateError(`Template not found: ${source}`);
   return { dir, cleanup: () => {} };
+}
+
+/**
+ * The source as the manifest records it: a local folder relative to the project, so it still
+ * resolves from there and never carries the home folder of whoever ran the command.
+ */
+export function recordedSource(source: string, cwd: string, project: string): string {
+  if (parseGitSource(source)) return source;
+  return relative(project, resolve(cwd, source)) || ".";
 }
 
 function clone(source: string, url: string, ref = "HEAD", sub = ""): FetchedTemplate {
@@ -186,6 +196,15 @@ export interface CopyPlan {
   conflicts: string[];
 }
 
+/** `lstat` for a path about to be written; null when it cannot be, as under a file. */
+export function statForWrite(full: string): Stats | undefined | null {
+  try {
+    return lstatSync(full, { throwIfNoEntry: false });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Decides what copying the template files into `target` would do; writes nothing.
  * Throws UnsafePathError for a path whose parent folder links outside `target`.
@@ -196,8 +215,9 @@ export function planCopy(files: Record<string, TemplateFile>, target: string): C
   const real = existsSync(target) ? realpathSync(target) : undefined;
   for (const [path, file] of Object.entries(files)) {
     const full = real ? checkPath(real, path, []) : join(target, path);
-    const stat = lstatSync(full, { throwIfNoEntry: false });
-    if (!stat) plan.write.push(path);
+    const stat = statForWrite(full);
+    if (stat === null) plan.conflicts.push(path);
+    else if (!stat) plan.write.push(path);
     else if (stat.isFile() && readFileSync(full).equals(file.data)) plan.same.push(path);
     else if (stat.isFile() && path.split("/").at(-1) === "AGENTS.md") plan.kept.push(path);
     else plan.conflicts.push(path);

@@ -42,10 +42,14 @@ function mergePlugins(
   edits: YamlEdit[],
   result: EntryMerge,
 ): void {
-  for (const [agent, value] of Object.entries(theirs)) {
-    const incoming = Array.isArray(value) ? value : [];
-    const current = ours[agent];
-    if (current === undefined || current === null) {
+  for (const [agent, incoming] of Object.entries(theirs)) {
+    if (!Array.isArray(incoming)) {
+      result.conflicts.push(`${path}: the template's plugins.${agent} is not a list`);
+      continue;
+    }
+    const current = Object.hasOwn(ours, agent) ? ours[agent] : undefined;
+    // An absent or empty list, `[]` included, is replaced whole.
+    if (current === undefined || current === null || (Array.isArray(current) && !current.length)) {
       edits.push({ kind: "set", key: ["plugins", agent], value: incoming });
       result.added.push(...incoming.map((p) => `plugin ${agent}/${nameOf(p)}`));
       continue;
@@ -95,7 +99,7 @@ export function mergeEntries(path: string, current: string, incoming: string): E
     mergePlugins(path, ours, theirs, edits, result);
   } else {
     for (const [name, value] of Object.entries(theirs)) {
-      if (!(name in ours)) {
+      if (!Object.hasOwn(ours, name)) {
         edits.push({ kind: "set", key: [key, name], value });
         result.added.push(`${kind} ${name}`);
       } else if (!same(ours[name], value)) {
