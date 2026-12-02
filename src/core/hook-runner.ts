@@ -1,3 +1,4 @@
+import { globToRegExp } from "./glob.js";
 import type { AgentId, Hook } from "./types.js";
 
 /** One copy per agent, so uninstalling one agent never removes another agent's runner. */
@@ -27,27 +28,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const spec = JSON.parse(process.argv[2] ?? "{}");
 
-function globToRegExp(glob) {
-  let out = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*" && glob[i + 1] === "*") {
-      if (glob[i + 2] === "/") {
-        out += "(?:.*/)?";
-        i += 2;
-      } else {
-        out += ".*";
-        i += 1;
-      }
-    } else if (c === "*") out += "[^/]*";
-    else if (c === "?") out += "[^/]";
-    else if (c === "{") out += "(?:";
-    else if (c === "}") out += ")";
-    else if (c === ",") out += "|";
-    else out += c.replace(/[.+^$()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp("^" + out + "$");
-}
+${globToRegExp.toString()}
 
 let input = "";
 try {

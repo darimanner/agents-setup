@@ -10,6 +10,7 @@ function layer(partial: Partial<LayerContent>): LayerContent {
     mcp: [],
     hooks: [],
     plugins: [],
+    permissions: { deny: [], allow: [] },
     ...partial,
   };
 }
