@@ -1,6 +1,6 @@
 # Templates
 
-> `init` works today. `add` and `template create` are coming next.
+> `init` and `template create` work today. `add` is coming next.
 
 A template is a reusable bundle of layers: the rules, skills, MCP servers, hooks and plugin
 references you want in every project of a kind. You can build your own, share them as git
@@ -63,14 +63,29 @@ templates:
       .agents/rules/style.md: 9b1d...
 ```
 
+## Make a template: `template create`
+
+```bash
+npx agents-setup template create ../python-backend            # the root layer and those under it
+npx agents-setup template create ../ui-kit --layer frontend   # one layer as the template's root
+```
+
+- Run it in a project that uses agents-setup. It copies the chosen layer, the root by
+  default, and every layer under it: their `AGENTS.md` files and `.agents/` folders, without
+  `.agents/.state/` and `manifest.yaml`. An `AGENTS.md` in a folder without `.agents/` is
+  not part of a layer and stays out, and so do files that git ignores.
+- With `--layer`, paths become relative to that layer: `frontend/.agents/rules/ui.md` becomes
+  `.agents/rules/ui.md`.
+- The target folder must be new or empty. It gets a `template.yaml` named after the folder,
+  at version 0.1.0. Add a description and push the folder as its own repo.
+- A template is meant to be shared, so `template create` runs the same checks as `validate`
+  and writes nothing while a layer has errors, such as a token written in plain text.
+
 ## Coming next
 
 ```bash
 # add a template's items to one layer of an existing project
 npx agents-setup add gh:you/python-backend --into backend
-
-# turn layers of the current project into a template
-npx agents-setup template create ../python-backend --layer backend
 ```
 
 - `add` reports name conflicts instead of overwriting anything.

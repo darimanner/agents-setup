@@ -113,7 +113,7 @@ function clone(source: string, url: string, ref = "HEAD", sub = ""): FetchedTemp
 }
 
 /** Whether a template path is one agents-setup copies: AGENTS.md files and layer contents. */
-function copied(path: string): boolean {
+export function copied(path: string): boolean {
   const parts = path.split("/");
   if (parts.at(-1) === "AGENTS.md") return true;
   const at = parts.indexOf(".agents");

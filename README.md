@@ -68,8 +68,9 @@ npx agents-setup init                                 # the default template
 npx agents-setup init --template gh:you/your-template
 ```
 
-Then ask your agent to write the `AGENTS.md` files and fill in the layers. Details:
-[docs/templates.md](docs/templates.md).
+Then ask your agent to write the `AGENTS.md` files and fill in the layers. To reuse a
+project's layers elsewhere, `npx agents-setup template create ../your-template` turns them
+into a template. Details: [docs/templates.md](docs/templates.md).
 
 ## Concepts
 
@@ -120,8 +121,8 @@ source. agents-setup makes different choices:
 ## Status
 
 - Early, version 0.x: the format and commands may still change before 1.0.
-- Works today: `init`, `install`, `sync`, `approve`, `uninstall`, `status`, `validate`
-  and `skill install`, for Claude Code, Codex, OpenCode and Hermes Agent.
+- Works today: `init`, `install`, `sync`, `approve`, `uninstall`, `status`, `validate`,
+  `skill install` and `template create`, for Claude Code, Codex, OpenCode and Hermes Agent.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

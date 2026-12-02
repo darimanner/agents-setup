@@ -30,8 +30,8 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 
 ## v1
 
-1. **Templates**: `init` with template sources and the default template is done; `add`
-   and `template create` are next.
+1. **Templates**: `init` with template sources and the default template, and
+   `template create`, are done; `add` is next.
 2. **1.0**: the format and commands are stable.
 
 ## After v1
