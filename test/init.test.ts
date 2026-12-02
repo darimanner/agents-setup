@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
 import { sha256 } from "../src/core/stable.js";
-import { parseGitSource } from "../src/core/template.js";
+import { copied, parseGitSource } from "../src/core/template.js";
 import { VERSION } from "../src/version.js";
 import { writeFiles } from "./helpers.js";
 
@@ -201,6 +201,14 @@ describe("init from git", () => {
     const result = await exec(tempDir(), "init", "--template", `${url}#nope`);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`Could not fetch ${url}#nope`);
+  });
+
+  it("never copies state or the manifest, in any letter case", () => {
+    expect(copied(".agents/.STATE/claude-code.json")).toBe(false);
+    expect(copied(".agents/.state/AGENTS.md")).toBe(false);
+    expect(copied("api/.Agents/Manifest.yaml")).toBe(false);
+    expect(copied(".agents/rules/style.md")).toBe(true);
+    expect(copied("api/AGENTS.md")).toBe(true);
   });
 
   it("parses GitHub shorthands", () => {

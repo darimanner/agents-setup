@@ -50,6 +50,10 @@ for repos you do not trust, approve in your own terminal.
 - It never overwrites a file it did not create. In shared config files it merges only the
   keys it owns and leaves the rest as it was. `uninstall` removes exactly what it wrote.
 - If a target file is tracked by git, it is left alone.
+- Approvals and the scripts agents-setup runs live in `.agents/.state/`, which is yours
+  alone. If any file there is committed to git, `install`, `sync`, `approve` and
+  `uninstall` stop until you remove it, because it could carry someone else's approvals
+  or scripts. Templates never bring files into `.agents/.state/`, in any letter case.
 - Hermes Agent keeps MCP servers and hooks only in its global config. agents-setup skips
   them unless you allow global writes for the project (`--allow-global`, or yes when
   `install` asks). It then changes only its own entries, marks each with the project path,

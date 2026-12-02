@@ -114,10 +114,10 @@ function clone(source: string, url: string, ref = "HEAD", sub = ""): FetchedTemp
 
 /** Whether a template path is one agents-setup copies: AGENTS.md files and layer contents. */
 export function copied(path: string): boolean {
-  const parts = path.split("/");
-  if (parts.at(-1) === "AGENTS.md") return true;
+  // Lowercase: on a case-insensitive disk `.STATE` is the state folder itself.
+  const parts = path.toLowerCase().split("/");
   const at = parts.indexOf(".agents");
-  if (at === -1) return false;
+  if (at === -1) return path.split("/").at(-1) === "AGENTS.md";
   const inside = parts.slice(at + 1);
   return inside[0] !== ".state" && inside.join("/") !== "manifest.yaml";
 }

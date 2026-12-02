@@ -33,6 +33,20 @@ export interface Repo {
 
 export function openRepo(cwd: string): Repo {
   const root = findRepoRoot(cwd);
+  // Committed state came from someone else's machine: its approvals and scripts are not yours.
+  const committed = [...listTrackedFiles(root)].filter((f) =>
+    f.toLowerCase().startsWith(".agents/.state/"),
+  );
+  if (committed.length > 0) {
+    throw new CommandError(
+      [
+        "agents-setup keeps its state on your machine, but these files are committed to git:",
+        ...committed.map((f) => `  ${f}`),
+        "They could carry someone else's approvals or scripts. Remove them from git with",
+        "git rm -r --cached .agents/.state, delete any you did not create, and run this again.",
+      ].join("\n"),
+    );
+  }
   const files = listRepoFiles(root);
   return { root, files, layers: discoverLayers(files) };
 }

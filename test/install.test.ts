@@ -98,6 +98,18 @@ describe("install", () => {
     expect(existsSync(join(root, ".mcp.json"))).toBe(true);
   });
 
+  it("refuses state that is committed to git", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    execFileSync("git", ["add", "-f", ".agents/.state/claude-code.json"], { cwd: root });
+
+    for (const command of ["install", "sync", "approve", "uninstall"]) {
+      const result = await exec(root, [command, "--agent", "claude-code"]);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("committed to git:\n  .agents/.state/claude-code.json");
+    }
+  });
+
   it("writes nothing with --dry-run", async () => {
     const root = makeRepo(REPO);
     const before = snapshot(root);
