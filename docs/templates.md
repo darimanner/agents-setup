@@ -1,6 +1,6 @@
 # Templates
 
-> `init` and `template create` work today. `add` is coming next.
+> `init`, `add` and `template create` work today. `template update` is planned.
 
 A template is a reusable bundle of layers: the rules, skills, MCP servers, hooks and plugin
 references you want in every project of a kind. You can build your own, share them as git
@@ -81,13 +81,29 @@ npx agents-setup template create ../ui-kit --layer frontend   # one layer as the
 - A template is meant to be shared, so `template create` runs the same checks as `validate`
   and writes nothing while a layer has errors, such as a token written in plain text.
 
-## Coming next
+## Add a template to a project: `add`
 
 ```bash
-# add a template's items to one layer of an existing project
-npx agents-setup add gh:you/python-backend --into backend
+npx agents-setup add gh:you/python-backend                  # into the root layer
+npx agents-setup add gh:you/python-backend --into backend   # into backend/
+npx agents-setup add gh:you/python-backend --dry-run
 ```
 
-- `add` reports name conflicts instead of overwriting anything.
-- `template update`, to pull a newer version of an applied template into a project, is
-  planned after v1. The manifest already records what it will need.
+- The template's files go under the layer given with `--into`, a folder of the repo. It
+  becomes a layer if it was not one.
+- `mcp.yaml`, `hooks.yaml` and `plugins.yaml` merge by name: the template's MCP servers,
+  hooks and plugin references are added to the project's files, and everything already
+  there, comments included, stays as it was. An entry that is already there with the same
+  definition is fine.
+- Nothing is overwritten. An entry with the same name and another definition, or any other
+  file that exists with other content, stops the run: nothing is written and `add` lists
+  the conflicts. Your own `AGENTS.md` is kept.
+- The manifest gets an entry for the template, with `into` for a layer other than the
+  root. Adding the same template to the same layer again replaces its entry.
+- Then run `agents-setup sync`. New hooks, MCP servers and plugins wait for your approval
+  as usual.
+
+## Coming next
+
+`template update`, to pull a newer version of an applied template into a project, is
+planned after v1. The manifest already records what it will need.
