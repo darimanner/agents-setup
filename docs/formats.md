@@ -131,8 +131,8 @@ plugins:
 
 ## Permissions
 
-Agents never read secret files. These globs are denied at any depth of the repo, even
-without a file:
+Agents are denied reading secret files. These globs are denied at any depth of the repo,
+even without a file:
 
 - env: `.env`, `.env.*`, `*.env`, except `.env.example`, `.env.sample` and `.env.template`;
 - keys and certificates: `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.keystore`, `*.jks`,
@@ -152,8 +152,9 @@ read:
 defaults: false # root layer only: turns the built-in list off
 ```
 
-Globs are relative to the layer's folder, as in hooks, without braces. Run `sync` after
-changing either file. How firmly each agent keeps the rules differs; `status` shows it and
+Globs are relative to the layer's folder, as in hooks; a trailing `/` means everything in
+that folder. Braces, `[ ]` and a leading `!` are rejected, since agents and git read them
+differently. Run `sync` after changing either file. How firmly each agent keeps the rules differs; `status` shows it and
 [security.md](security.md#secret-files) explains it.
 
 ## Manifest

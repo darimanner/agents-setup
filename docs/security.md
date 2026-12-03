@@ -66,7 +66,12 @@ them depends on the agent, and `install` and `status` say it for each one:
 
 Claude Code and Codex always let a deny win over an allow, so where an exception sits under
 a broad glob, such as `.env.example` under `.env.*`, agents-setup writes one rule per
-existing file instead. A matching file created later stays readable until the next `sync`.
+existing file instead. A matching file created later stays readable until the next `sync`;
+with auto-sync on, the next session start runs it.
+
+A project set up with agents-setup 1.0 gets these rules on its first `sync` with a newer
+version: its auto-sync keeps running the 1.0 copy it was installed with, so `status` and
+`sync --check` report it out of date until then.
 
 ## What agents-setup writes
 

@@ -158,7 +158,7 @@ function plan(ctx: AdapterContext) {
   if (items.length > 0 && !ctx.allowGlobal) {
     globalSkipped = { file, items };
     warnings.push(
-      `${plural(items.length, "item")} skipped: Hermes keeps MCP servers and hooks only in ${file}; install with --allow-global to write them there`,
+      `${plural(items.length, "item")} skipped: Hermes keeps MCP servers, hooks and secret-file rules only in ${file}; install with --allow-global to write them there`,
     );
   } else if (items.length > 0 && !existsSync(home())) {
     warnings.push(

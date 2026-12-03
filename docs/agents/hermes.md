@@ -54,7 +54,9 @@ Secret files, with consent and after approval (`permissions:.:secrets`):
   `cat .env`, even under `--yolo`. They are global and hold no exceptions, so they match
   file names in every Hermes session, and a name an exception shares (`.env.*` next to
   `.env.example`) gets one pattern per existing denied file, or none when the names are
-  equal; the hook still covers it.
+  equal; the hook still covers it. Because they match names in any command, they also
+  block writes and unrelated commands, such as `cp .env.example .env`,
+  `ssh -i ~/.ssh/id_rsa` or `jq '.api.key' f.json`, in every Hermes session.
 
 Checked on December 3, 2026 with Hermes v0.23.1 on Linux, against a copy of a real global
 config: `hermes hooks test` blocks `read_file` on denied files and lets exceptions through,

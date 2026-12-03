@@ -71,5 +71,9 @@ have the marketplace added too, or add it yourself with `codex plugin marketplac
   (`default_permissions` in either config) or set `sandbox_mode`, which turns profiles off.
   The CLI warns and `status` says `none`. Deny rules bind the commands Codex runs in its
   sandbox; a command you approve to run outside it can still read the file.
+- The deny is enforced by the OS, so it also binds the tools Codex runs: tests or a dev
+  server that load `.env`, or `npm` reading a project `.npmrc`, cannot read them in the
+  sandbox. Add an exception for a file your tools need. Not checked: whether `--sandbox` or
+  `--full-auto` on the command line turns the profile off, as `sandbox_mode` does.
 - On Linux and Windows, Codex expands `**` deny globs before each sandboxed process starts,
   so a matching file created while a long-running process is up stays readable to it.
