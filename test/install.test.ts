@@ -339,7 +339,7 @@ describe("install for opencode", () => {
       instructions: [".agents/rules/general.md", "frontend/.agents/rules/react.md"],
       mcp: { docs: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true } },
     });
-    expect(permission.read).toMatchObject({ ".env": "deny", ".env.example": "allow" });
+    expect(permission.read).toMatchObject({ ".env": "deny", "*/.env": "deny" });
     expect(readFileSync(join(root, "opencode.json"), "utf8")).toBe('{ "model": "mine" }\n');
     const status = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
     expect(status).toBe("");

@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { plural } from "../commands/format.js";
 import { approvalId } from "../core/fingerprint.js";
-import { ruleSet } from "../core/permissions.js";
+import { globToRegExp } from "../core/glob.js";
+import { isDenied, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
+import { listMatchingFiles } from "../core/repo.js";
 import type { McpServer, PluginRef } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -60,12 +62,22 @@ function usesV2Permissions(root: string): boolean {
   }
 }
 
-/** One `permission.read` entry per wildcard; the last match wins, so exceptions go last. */
+/**
+ * One `permission.read` entry per wildcard; the last match wins, so exceptions go last. An
+ * exception as a wildcard would open more than its glob, so it names each existing file,
+ * relative and absolute.
+ */
 function readOps(ctx: AdapterContext): Operation[] {
   const rules = ruleSet(ctx.contents);
+  const excepted = listMatchingFiles(ctx.root, rules.deny).filter(
+    (f) => !isDenied(f, rules) && rules.deny.some((g) => globToRegExp(g).test(f)),
+  );
   const entries = [
     ...anywhere(rules.deny).map((w) => [w, "deny"]),
-    ...anywhere(rules.allow).map((w) => [w, "allow"]),
+    ...excepted.flatMap((f) => [
+      [f, "allow"],
+      [`${ctx.root}/${f}`, "allow"],
+    ]),
   ];
   return entries.map(([pattern, effect]) => ({
     kind: "merge-json",
