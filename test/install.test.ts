@@ -171,6 +171,15 @@ describe("secret files", () => {
     expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
   });
 
+  it("reports no protection when the settings file cannot be changed", async () => {
+    const root = makeRepo({ ...REPO, ".claude/settings.local.json": "{ not json\n" });
+    const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: .claude/settings.local.json could not be changed, so secret files are not denied",
+    );
+  });
+
   it("calls an install from before secret files out of date", async () => {
     const root = makeRepo(REPO);
     await exec(root, ["install", "--agent", "claude-code", "--yes"]);
@@ -373,6 +382,17 @@ describe("install for hermes", () => {
 
     expect((await exec(root, ["uninstall", "--agent", "hermes"])).code).toBe(0);
     expect(readFileSync(config, "utf8")).toBe(MINE);
+  });
+
+  it("reports no protection while the Hermes rules wait for approval", async () => {
+    hermesHome();
+    const root = makeRepo(REPO);
+    const install = await exec(root, ["install", "--agent", "hermes", "--allow-global"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: the secret-file rules wait for approval, so secret files are not denied yet",
+    );
+    expect(json(root, ".agents/.state/hermes.json").readProtection).toBe("none");
   });
 
   it("writes nothing global without consent", async () => {
