@@ -171,6 +171,7 @@ export function execute(
     contentHash: prepared.contentHash,
     external: prepared.adapter.externalFiles?.() ?? [],
   });
+  if (plan.readProtection) state.readProtection = plan.readProtection;
   if (prepared.allowGlobal) state.allowGlobal = true;
   if (!prepared.autoSync) state.autoSync = false;
   if (!options.dryRun) {
@@ -219,6 +220,7 @@ export function printReport(
   for (const path of report.written) io.stdout(`  ${verb}write ${path}\n`);
   for (const path of report.removed) io.stdout(`  ${verb}remove ${path}\n`);
   for (const { path, reason } of report.skipped) io.stdout(`  skip ${path}: ${reason}\n`);
+  if (plan.readProtection) io.stdout(`  secret files: ${plan.readProtection}\n`);
   for (const warning of plan.warnings) io.stdout(`  warning: ${warning}\n`);
   for (const error of report.errors) io.stdout(`  error: ${error}\n`);
   if (report.pending.length > 0) {

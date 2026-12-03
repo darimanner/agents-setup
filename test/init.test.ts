@@ -14,6 +14,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
+import { parsePermissions } from "../src/core/formats/permissions.js";
 import { sha256 } from "../src/core/stable.js";
 import { copied, parseGitSource } from "../src/core/template.js";
 import { VERSION } from "../src/version.js";
@@ -75,6 +76,16 @@ describe("init with the default template", () => {
     expect(result.stdout).toContain("Write the AGENTS.md files and agent layers");
   });
 
+  it("writes a permissions file that only explains the built-in rules", async () => {
+    const root = tempDir();
+    await exec(root, "init");
+    const text = read(root, ".agents/permissions.yaml");
+    const { permissions, diagnostics } = parsePermissions(".", ".agents/permissions.yaml", text);
+    expect(diagnostics).toEqual([]);
+    expect(permissions).toEqual({ deny: [], allow: [] });
+    expect(text).toContain("permissions.local.yaml");
+  });
+
   it("keeps the project's AGENTS.md and an existing ignore line", async () => {
     const root = tempDir();
     writeFiles(root, { "AGENTS.md": "# Mine\n", ".gitignore": "node_modules/\n/.agents/.state\n" });
@@ -84,6 +95,7 @@ describe("init with the default template", () => {
     expect(read(root, ".gitignore")).toBe("node_modules/\n/.agents/.state\n");
     expect(result.stdout).toContain("keep your AGENTS.md");
     expect(Object.keys(manifest(root).templates[0].files)).toEqual([
+      ".agents/permissions.yaml",
       ".agents/skills/agents-setup/SKILL.md",
     ]);
   });

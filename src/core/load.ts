@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { error, warning } from "./formats/common.js";
 import { parseHooks } from "./formats/hooks.js";
 import { parseLayerYaml, parseManifest } from "./formats/manifest.js";
 import { parseMcp } from "./formats/mcp.js";
+import { parsePermissions } from "./formats/permissions.js";
 import { parsePlugins } from "./formats/plugins.js";
 import { parseRule } from "./formats/rules.js";
 import { parseSkill } from "./formats/skills.js";
@@ -35,8 +36,19 @@ function loadLayer(
     mcp: [],
     hooks: [],
     plugins: [],
+    permissions: { deny: [], allow: [] },
   };
   const diagnostics: Diagnostic[] = [];
+  const addPermissions = (file: string) => {
+    const result = parsePermissions(layer, file, read(file));
+    const { permissions } = content;
+    permissions.deny.push(...result.permissions.deny);
+    permissions.allow.push(...result.permissions.allow);
+    if (result.permissions.defaults !== undefined) {
+      permissions.defaults = result.permissions.defaults;
+    }
+    diagnostics.push(...result.diagnostics);
+  };
   const skillDirs = new Map<string, string[]>();
 
   const agentsMd = `${layerPrefix(layer)}AGENTS.md`;
@@ -58,6 +70,8 @@ function loadLayer(
       const result = parseMcp(layer, file, read(file));
       content.mcp = result.servers;
       diagnostics.push(...result.diagnostics);
+    } else if (rel === "permissions.yaml") {
+      addPermissions(file);
     } else if (rel === "hooks.yaml") {
       const result = parseHooks(layer, file, read(file));
       content.hooks = result.hooks;
@@ -81,6 +95,10 @@ function loadLayer(
       skillDirs.set(dir, [...(skillDirs.get(dir) ?? []), file]);
     }
   }
+
+  // Read from disk: install keeps the personal file out of git, so git never lists it.
+  const local = `${base}permissions.local.yaml`;
+  if (existsSync(join(root, local))) addPermissions(local);
 
   for (const [dir, dirFiles] of skillDirs) {
     const skillFile = `${dir}/SKILL.md`;

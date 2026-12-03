@@ -4,7 +4,13 @@ import { hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
 import { planWith } from "./helpers.js";
 
-const planFor = (files: Record<string, string>) => planWith(claudeCode, files);
+const isDeny = (op: Operation) => op.kind === "merge-json-item" && op.key[0] === "permissions";
+
+/** The plan without the built-in secret-file rules, which every plan has. */
+const planFor = (files: Record<string, string>) => {
+  const plan = planWith(claudeCode, files);
+  return { ...plan, operations: plan.operations.filter((op) => !isDeny(op)) };
+};
 
 const find = (ops: Operation[], path: string) => ops.filter((op) => op.path === path);
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: x\n---\n`;
@@ -145,5 +151,45 @@ describe("claude code adapter", () => {
       if (op.approval !== undefined) expect(ids.has(op.approval)).toBe(true);
     }
     expect(ids).toEqual(new Set(["mcp:.:docs", "hook:.:s"]));
+  });
+});
+
+describe("claude code secret files", () => {
+  const denied = (files: Record<string, string>) => {
+    const plan = planWith(claudeCode, files);
+    const ops = plan.operations.filter(isDeny);
+    return { plan, ops, rules: ops.map((op) => (op.kind === "merge-json-item" ? op.value : "")) };
+  };
+
+  it("denies the built-in globs from the repo root, without approval", () => {
+    const { ops, rules } = denied({ "README.md": "x\n" });
+    expect(rules).toContain("Read(/**/.env)");
+    expect(rules).toContain("Read(/**/.env.*)");
+    expect(rules).toContain("Read(/**/id_ed25519*)");
+    for (const op of ops) {
+      expect(op).toMatchObject({
+        path: ".claude/settings.local.json",
+        key: ["permissions", "deny"],
+      });
+      expect(op.approval).toBeUndefined();
+    }
+  });
+
+  it("lists files one by one where an exception touches a glob", () => {
+    const { plan, rules } = denied({
+      ".gitignore": ".env\n.env.prod\nsecrets/\n",
+      ".env": "A=1\n",
+      ".env.example": "A=\n",
+      ".env.prod": "A=2\n",
+      "secrets/.env.staging": "A=3\n",
+    });
+    expect(rules).toContain("Read(/**/.env)");
+    expect(rules).not.toContain("Read(/**/.env.*)");
+    expect(rules).toContain("Read(/.env.prod)");
+    expect(rules).toContain("Read(/secrets/.env.staging)");
+    expect(rules.some((r) => String(r).includes("example"))).toBe(false);
+    expect(plan.warnings).toContain(
+      "Claude Code: **/.env.* is enforced per file because of an exception; run agents-setup sync after adding such a file",
+    );
   });
 });

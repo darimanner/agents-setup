@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isRecord } from "./formats/common.js";
+import type { ReadProtection } from "./plan.js";
 import type { AgentId } from "./types.js";
 
 export interface MergedFile {
@@ -28,6 +29,8 @@ export interface AgentState {
   autoSync?: boolean;
   /** `true` once the user allowed entries in the agent's global config for this project. */
   allowGlobal?: boolean;
+  /** The plan's level at the last install or sync, for `status`. */
+  readProtection?: ReadProtection;
 }
 
 export class InvalidStateError extends Error {

@@ -4,8 +4,9 @@ import { AUTOSYNC_ID, autosyncEntry, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
+import { expandForExceptions, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
-import { isLinkedWorktree } from "../core/repo.js";
+import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
 import type { HookEvent, McpServer, PluginRef, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -175,6 +176,26 @@ function plan(ctx: AdapterContext) {
     }
   }
 
+  // A deny always beats an allow here, so globs that cover an exception become file lists.
+  const rules = ruleSet(ctx.contents);
+  const reads = expandForExceptions(rules, listMatchingFiles(ctx.root, rules.deny));
+  for (const path of [...reads.globs, ...reads.files]) {
+    // A leading slash anchors to the project root, wherever Claude Code was started.
+    const rule = `Read(/${path})`;
+    operations.push({
+      kind: "merge-json-item",
+      path: SETTINGS,
+      key: ["permissions", "deny"],
+      id: rule,
+      value: rule,
+    });
+  }
+  for (const glob of reads.expanded) {
+    warnings.push(
+      `Claude Code: ${glob} is enforced per file because of an exception; run agents-setup sync after adding such a file`,
+    );
+  }
+
   if (ctx.autoSync) {
     operations.push(...autosyncFiles("claude-code", ctx.root, ctx.autoSync.cli), {
       kind: "merge-json-item",
@@ -196,6 +217,7 @@ function plan(ctx: AdapterContext) {
   return {
     agent: "claude-code" as const,
     scopes: ctx.scopes,
+    readProtection: "hard" as const,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,

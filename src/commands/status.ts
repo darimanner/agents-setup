@@ -63,8 +63,9 @@ export async function statusCommand(cwd: string, io: Io): Promise<number> {
     }
     const selected = layers.filter((l) => scopes.includes(l));
     const fresh = contentHash(root, files, selected) === recorded;
+    const level = (state as { readProtection?: unknown }).readProtection;
     io.stdout(
-      `${agent}: scopes ${scopes.join(", ")}, ${fresh ? "up to date" : "out of date, run agents-setup sync"}\n`,
+      `${agent}: scopes ${scopes.join(", ")}, ${fresh ? "up to date" : "out of date, run agents-setup sync"}${typeof level === "string" ? `, secret files: ${level}` : ""}\n`,
     );
   }
   if (installed === 0) io.stdout("No agents installed. Run agents-setup install.\n");

@@ -41,8 +41,13 @@ export function updateExclude(root: string, agent: AgentId, paths: string[]): vo
 
   if (paths.length > 0) {
     if (next !== "" && !next.endsWith("\n")) next += "\n";
-    // The state folder too: a project may not have added it to its .gitignore.
-    const patterns = ["/.agents/.state/", ...paths.map(pattern)];
+    // The state folder too: a project may not have added it to its .gitignore. Personal
+    // permissions stay out in every layer, so that pattern is not anchored.
+    const patterns = [
+      "/.agents/.state/",
+      "**/.agents/permissions.local.yaml",
+      ...paths.map(pattern),
+    ];
     next += `${[start, ...patterns, end].join("\n")}\n`;
   }
   if (next === text) return;

@@ -69,6 +69,14 @@ export interface Skill {
   digest?: string;
 }
 
+/** A layer's read rules; globs are relative to the layer's folder. */
+export interface LayerPermissions {
+  /** `false` turns the built-in rules off; root layer only. */
+  defaults?: boolean;
+  deny: string[];
+  allow: string[];
+}
+
 export interface LayerContent {
   meta: LayerMeta;
   /** Repo-relative path of the layer's AGENTS.md, when it has one. */
@@ -78,4 +86,6 @@ export interface LayerContent {
   mcp: McpServer[];
   hooks: Hook[];
   plugins: PluginRef[];
+  /** `permissions.yaml` and the untracked `permissions.local.yaml`, merged. */
+  permissions: LayerPermissions;
 }

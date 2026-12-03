@@ -15,11 +15,13 @@ AGENTS.md                      root instructions, read natively by most agents
   mcp.yaml                     MCP servers
   hooks.yaml                   lifecycle hooks
   plugins.yaml                 plugin references, per agent
+  permissions.yaml             files agents may not read
+  permissions.local.yaml       your own exceptions, never committed
 frontend/
   AGENTS.md
   .agents/                     same shape, minus manifest; optional `layer.yaml`
     layer.yaml                 optional: description shown in the scope picker
-    rules/  skills/  mcp.yaml  hooks.yaml  plugins.yaml
+    rules/  skills/  mcp.yaml  hooks.yaml  plugins.yaml  permissions.yaml
   web/
     AGENTS.md
     .agents/...
@@ -126,6 +128,33 @@ plugins:
   opencode:
     - name: opencode-wakatime # npm package
 ```
+
+## Permissions
+
+Agents never read secret files. These globs are denied at any depth of the repo, even
+without a file:
+
+- env: `.env`, `.env.*`, `*.env`, except `.env.example`, `.env.sample` and `.env.template`;
+- keys and certificates: `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.keystore`, `*.jks`,
+  `id_rsa*`, `id_ecdsa*`, `id_ed25519*`;
+- tokens: `.npmrc`, `.pypirc`, `.netrc`, `credentials.json`, `service-account*.json`,
+  `*.tfvars`.
+
+`.agents/permissions.yaml` adds rules for the team, and `.agents/permissions.local.yaml`
+adds your own; `install` keeps the local file out of git in every layer.
+
+```yaml
+read:
+  deny:
+    - "**/secrets/**"
+  allow: # exceptions out of deny; they open nothing else
+    - "**/.local.env"
+defaults: false # root layer only: turns the built-in list off
+```
+
+Globs are relative to the layer's folder, as in hooks, without braces. Run `sync` after
+changing either file. How firmly each agent keeps the rules differs; `status` shows it and
+[security.md](security.md#secret-files) explains it.
 
 ## Manifest
 

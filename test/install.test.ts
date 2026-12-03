@@ -162,6 +162,30 @@ describe("install", () => {
   });
 });
 
+describe("secret files", () => {
+  it("says how well each agent keeps them, in install and status", async () => {
+    const root = makeRepo(REPO);
+    const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    expect(install.stdout).toContain("  secret files: hard\n");
+    const status = await exec(root, ["status"]);
+    expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
+  });
+
+  it("keeps the personal permissions file of any layer out of git", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code", "--scope", "all", "--yes"]);
+    writeFiles(root, {
+      ".agents/permissions.local.yaml": "read: {}\n",
+      "frontend/.agents/permissions.local.yaml": "read: {}\n",
+    });
+    const status = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(status).not.toContain("permissions.local.yaml");
+  });
+});
+
 describe("sync", () => {
   it("reports staleness with --check and catches up with sync", async () => {
     const root = makeRepo(REPO);
@@ -239,6 +263,17 @@ describe("uninstall", () => {
     const result = await exec(root, ["uninstall"]);
     expect(result.code).toBe(0);
     expect(snapshot(root)).toEqual(before.filter((p) => p !== ".agents/.state"));
+  });
+
+  it("keeps the user's own deny rules and removes only its own", async () => {
+    const mine = '{ "permissions": { "deny": ["Bash(rm *)"] } }\n';
+    const root = makeRepo({ ...REPO, ".claude/settings.local.json": mine });
+    await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    const deny = json(root, ".claude/settings.local.json").permissions.deny;
+    expect(deny[0]).toBe("Bash(rm *)");
+    expect(deny).toContain("Read(/**/.env)");
+    await exec(root, ["uninstall"]);
+    expect(json(root, ".claude/settings.local.json")).toEqual(JSON.parse(mine));
   });
 });
 

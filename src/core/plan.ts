@@ -36,9 +36,17 @@ export function usedApprovals(approvals: ApprovalItem[], operations: Operation[]
   return approvals.filter((a) => used.has(a.id));
 }
 
+/**
+ * How firmly the agent keeps secret files from being read: a block of its own tools (hard),
+ * some tools only (partial), a hint it may ignore (advisory), or nothing at all.
+ */
+export type ReadProtection = "hard" | "partial" | "advisory" | "unsupported" | "none";
+
 export interface Plan {
   agent: AgentId;
   scopes: string[];
+  /** Set by adapters; absent for the plans uninstall builds. */
+  readProtection?: ReadProtection;
   operations: Operation[];
   approvals: ApprovalItem[];
   warnings: string[];
