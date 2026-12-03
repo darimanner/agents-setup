@@ -62,8 +62,9 @@ export async function statusCommand(cwd: string, io: Io): Promise<number> {
       continue;
     }
     const selected = layers.filter((l) => scopes.includes(l));
-    const fresh = contentHash(root, files, selected) === recorded;
     const level = (state as { readProtection?: unknown }).readProtection;
+    // An install from before 1.1 has no secret-file rules yet, whatever the layers say.
+    const fresh = contentHash(root, files, selected) === recorded && level !== undefined;
     io.stdout(
       `${agent}: scopes ${scopes.join(", ")}, ${fresh ? "up to date" : "out of date, run agents-setup sync"}${typeof level === "string" ? `, secret files: ${level}` : ""}\n`,
     );

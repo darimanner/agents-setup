@@ -171,6 +171,22 @@ describe("secret files", () => {
     expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
   });
 
+  it("calls an install from before secret files out of date", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    const path = join(root, ".agents/.state/claude-code.json");
+    const { readProtection: _, ...old } = json(root, ".agents/.state/claude-code.json");
+    writeFileSync(path, JSON.stringify(old));
+    expect((await exec(root, ["status"])).stdout).toContain(
+      "claude-code: scopes ., out of date, run agents-setup sync\n",
+    );
+    const check = await exec(root, ["sync", "--check"]);
+    expect(check.code).toBe(1);
+    expect(check.stdout).toContain("out of date");
+    await exec(root, ["sync"]);
+    expect((await exec(root, ["status"])).stdout).toContain("up to date, secret files: hard");
+  });
+
   it("keeps the personal permissions file of any layer out of git", async () => {
     const root = makeRepo(REPO);
     await exec(root, ["install", "--agent", "claude-code", "--scope", "all", "--yes"]);
