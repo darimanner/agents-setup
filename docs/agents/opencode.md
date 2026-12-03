@@ -26,9 +26,11 @@ package.
 
 Secret files are denied with the v1 `permission.read` key, which OpenCode 2 still reads
 and turns into ordered rules after its own defaults (checked with `opencode debug agents`
-on 2.4.2). OpenCode lets the last matching rule win, so exceptions are written after the
-denies. Its `*` also crosses folders, and paths are relative to where OpenCode starts, so
-each glob gets a `*/` variant as well: `**/.env` becomes `.env` and `*/.env`.
+on 2.4.2). Its `*` also crosses folders, and paths are relative to where OpenCode starts,
+so each deny glob gets a `*/` variant as well: `**/.env` becomes `.env` and `*/.env`.
+OpenCode lets the last matching rule win, so exceptions come after the denies; a wildcard
+would open more than its glob, so each exception names an existing file, relative and
+absolute. An exception file created later stays denied until the next `sync`.
 
 ## Limits
 

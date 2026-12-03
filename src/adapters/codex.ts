@@ -154,7 +154,10 @@ function profileBlocked(root: string, user: Record<string, unknown>): string | u
  * A profile that extends the default workspace one with deny rules. A path rule cannot
  * reopen a file under a deny glob, so such globs become file lists (checked with 0.172.0).
  */
-function permissionOps(ctx: AdapterContext, warnings: string[]): Operation[] {
+function permissionOps(
+  ctx: AdapterContext,
+  warnings: string[],
+): { ops: Operation[]; expanded: string[] } {
   const rules = ruleSet(ctx.contents);
   const reads = expandForExceptions(rules, listMatchingFiles(ctx.root, rules.deny));
   for (const glob of reads.expanded) {
@@ -168,7 +171,7 @@ function permissionOps(ctx: AdapterContext, warnings: string[]): Operation[] {
     key,
     value,
   });
-  return [
+  const ops = [
     merge(["default_permissions"], PROFILE),
     merge(["permissions", PROFILE, "extends"], ":workspace"),
     // Globs apply from each workspace root, which is the start folder unless listed here.
@@ -177,6 +180,7 @@ function permissionOps(ctx: AdapterContext, warnings: string[]): Operation[] {
       merge(["permissions", PROFILE, "filesystem", ":workspace_roots", path], "deny"),
     ),
   ];
+  return { ops, expanded: reads.expanded };
 }
 
 function plan(ctx: AdapterContext) {
@@ -256,8 +260,14 @@ function plan(ctx: AdapterContext) {
     }
   }
 
+  const blocked = profileBlocked(ctx.root, user);
+  const secrets = blocked ? undefined : permissionOps(ctx, warnings);
+  if (blocked) warnings.push(`Codex: ${blocked}, so secret files are not denied there`);
+  else if (secrets) operations.push(...secrets.ops);
+
   if (ctx.autoSync) {
-    operations.push(...autosyncFiles("codex", ctx.root, ctx.autoSync.cli), {
+    const watched = secrets?.expanded ?? [];
+    operations.push(...autosyncFiles("codex", ctx.root, ctx.autoSync.cli, watched), {
       kind: "merge-json-item",
       path: CONFIG,
       key: ["hooks", "SessionStart"],
@@ -281,10 +291,6 @@ function plan(ctx: AdapterContext) {
       );
     }
   }
-  const blocked = profileBlocked(ctx.root, user);
-  if (blocked) warnings.push(`Codex: ${blocked}, so secret files are not denied there`);
-  else operations.push(...permissionOps(ctx, warnings));
-
   if (operations.some((op) => op.path === CONFIG) && !isTrusted(user, ctx.root)) {
     warnings.push(
       `Codex reads ${CONFIG} only in trusted projects: trust this folder when Codex asks`,

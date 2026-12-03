@@ -63,7 +63,10 @@ export async function syncCommand(values: SyncValues, cwd: string, io: Io): Prom
     const pending = pendingItems(prepared.plan, approved);
 
     if (values.check) {
-      const fresh = prepared.previous?.contentHash === prepared.contentHash;
+      // An install from before 1.1 has no secret-file rules yet.
+      const fresh =
+        prepared.previous?.contentHash === prepared.contentHash &&
+        prepared.previous.readProtection !== undefined;
       if (!fresh || pending.length > 0) result = 1;
       if (!quiet || !fresh || pending.length > 0) {
         const parts = [fresh ? "up to date" : "out of date, run agents-setup sync"];

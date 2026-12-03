@@ -11,7 +11,9 @@ Each of these is fingerprinted. A new or changed fingerprint waits for approval:
 - hook commands;
 - stdio MCP servers: command, arguments and environment variable names;
 - http MCP servers: the URL and header names, because the URL receives your tokens;
-- plugin references: agent, name and marketplace or package source.
+- plugin references: agent, name and marketplace or package source;
+- for Hermes, the secret-file rules, since they go into its global config as a hook and
+  shell deny rules.
 
 Everything else (rules, skills, `AGENTS.md`) is installed without asking.
 
@@ -42,15 +44,16 @@ for repos you do not trust, approve in your own terminal.
 
 agents-setup denies agents reading `.env` files, keys and token files; the list and how to
 make exceptions are in [formats.md](formats.md#permissions). Deny rules only take rights
-away, so they install without approval. How firmly an agent keeps them depends on the
-agent, and `install` and `status` say it for each one:
+away, so they install without approval; Hermes is the exception, since it needs a hook and
+global deny rules, which wait for approval like other hooks. How firmly an agent keeps
+them depends on the agent, and `install` and `status` say it for each one:
 
-| Agent       | How                                     | Level       |
-| ----------- | --------------------------------------- | ----------- |
-| Claude Code | `Read(...)` rules in `permissions.deny` | hard        |
-| Codex       | a permission profile with deny globs    | hard        |
-| OpenCode    | `permission.read` rules, not the shell  | partial     |
-| Hermes      | not yet                                 | unsupported |
+| Agent       | How                                     | Level   |
+| ----------- | --------------------------------------- | ------- |
+| Claude Code | `Read(...)` rules in `permissions.deny` | hard    |
+| Codex       | a permission profile with deny globs    | hard    |
+| OpenCode    | `permission.read` rules, not the shell  | partial |
+| Hermes      | a `read_file` hook and `approvals.deny` | partial |
 
 - **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands
   are checked as far as Claude Code can parse them; a script that reads the file itself can
@@ -58,10 +61,17 @@ agent, and `install` and `status` say it for each one:
 - **partial**: some tools refuse, others can still read.
 - **advisory**: the agent is told to stay away, but nothing stops it.
 - **unsupported**: nothing in the project can stop it.
+- **none**: the agent could keep the rules, but they were not installed; a warning says
+  why, for example a config of your own or no consent for Hermes.
 
 Claude Code and Codex always let a deny win over an allow, so where an exception sits under
 a broad glob, such as `.env.example` under `.env.*`, agents-setup writes one rule per
-existing file instead. A matching file created later stays readable until the next `sync`.
+existing file instead. A matching file created later stays readable until the next `sync`;
+with auto-sync on, the next session start runs it.
+
+A project set up with agents-setup 1.0 gets these rules on its first `sync` with a newer
+version: its auto-sync keeps running the 1.0 copy it was installed with, so `status` and
+`sync --check` report it out of date until then.
 
 ## What agents-setup writes
 

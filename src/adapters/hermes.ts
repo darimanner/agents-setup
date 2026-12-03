@@ -5,9 +5,12 @@ import { parse as parseYaml } from "yaml";
 import { plural } from "../commands/format.js";
 import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
-import { HOOK_RUNNER, hookRunnerPath, shellQuote } from "../core/hook-runner.js";
+import { globToRegExp } from "../core/glob.js";
+import { HOOK_RUNNER, type HookSpec, hookRunnerPath, shellQuote } from "../core/hook-runner.js";
 import { layerPrefix } from "../core/load.js";
+import { isDenied, type RuleSet, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
+import { listMatchingFiles } from "../core/repo.js";
 import type { Hook, HookEvent, McpServer } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -41,22 +44,52 @@ function serverConfig(server: McpServer): Record<string, unknown> {
  * Hermes splits a hook command without a shell, and runs global hooks in every project. The
  * runner path is absolute, and the runner exits at once for sessions outside this repo.
  */
+function runnerEntry(root: string, spec: HookSpec, matcher?: string): Record<string, unknown> {
+  const runner = join(root, hookRunnerPath("hermes"));
+  const command = `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(JSON.stringify(spec))}`;
+  return { ...(matcher !== undefined && { matcher }), command, timeout: 60 };
+}
+
 function hookEntry(root: string, hook: Hook): Record<string, unknown> {
-  const spec = JSON.stringify({
+  const spec = {
     event: hook.event,
     layer: hook.layer,
     ...(hook.match !== undefined && { match: hook.match }),
     command: hook.command,
-  });
-  const runner = join(root, hookRunnerPath("hermes"));
-  const command = `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(spec)}`;
+  };
   const matcher =
     hook.event === "after-edit"
       ? EDIT_TOOLS
       : hook.event === "before-tool"
         ? hook.match
         : undefined;
-  return { ...(matcher !== undefined && { matcher }), command, timeout: 60 };
+  return runnerEntry(root, spec, matcher);
+}
+
+/**
+ * `approvals.deny` patterns for shell commands that name a denied file. They are global and
+ * cannot hold exceptions, so a glob whose name could cover one contributes its existing
+ * denied files instead.
+ */
+function shellDenyPatterns(root: string, rules: RuleSet): string[] {
+  const name = (path: string) => path.split("/").at(-1) ?? path;
+  const allowed = rules.allow.map(name);
+  const allowedRes = allowed.map(globToRegExp);
+  const names = new Set<string>();
+  for (const glob of rules.deny) {
+    const re = globToRegExp(name(glob));
+    if (!allowed.some((a) => re.test(a))) names.add(name(glob));
+    else {
+      for (const file of listMatchingFiles(root, [glob])) {
+        // A name an exception also has would block the exception: leave it to the hook.
+        if (isDenied(file, rules) && !allowedRes.some((a) => a.test(name(file)))) {
+          names.add(name(file));
+        }
+      }
+    }
+  }
+  // The name must follow a separator and end the command or meet one, so `.env` misses `.env.example`.
+  return [...names].flatMap((name) => [`*[ /<='"]${name}`, `*[ /<='"]${name}[ ;|&)'"]*`]);
 }
 
 /** The user's own Hermes config; read here only to give better warnings. */
@@ -118,12 +151,14 @@ function plan(ctx: AdapterContext) {
   const items = [
     ...[...servers.values()].map((s) => `mcp ${s.name} (${s.layer})`),
     ...hooks.map((h) => `hook ${h.name} (${h.layer}): on ${h.event} runs ${h.command}`),
+    "permissions secrets (.): block reading secret files in this repo",
   ];
+  let readProtection: "partial" | "none" = "none";
   let globalSkipped: { file: string; items: string[] } | undefined;
   if (items.length > 0 && !ctx.allowGlobal) {
     globalSkipped = { file, items };
     warnings.push(
-      `${plural(items.length, "item")} skipped: Hermes keeps MCP servers and hooks only in ${file}; install with --allow-global to write them there`,
+      `${plural(items.length, "item")} skipped: Hermes keeps MCP servers, hooks and secret-file rules only in ${file}; install with --allow-global to write them there`,
     );
   } else if (items.length > 0 && !existsSync(home())) {
     warnings.push(
@@ -149,24 +184,44 @@ function plan(ctx: AdapterContext) {
         approval: approvalId("hook", hook.layer, hook.name),
       });
     }
+    const rules = ruleSet(ctx.contents);
+    const approval = approvalId("permissions", ".", "secrets");
+    operations.push({
+      kind: "merge-json-item",
+      path: file,
+      key: ["hooks", "pre_tool_call"],
+      id: ".:secrets",
+      value: runnerEntry(ctx.root, { event: "deny-read", layer: ".", ...rules }, "read_file"),
+      approval,
+    });
+    for (const pattern of shellDenyPatterns(ctx.root, rules)) {
+      operations.push({
+        kind: "merge-json-item",
+        path: file,
+        key: ["approvals", "deny"],
+        id: pattern,
+        value: pattern,
+        approval,
+      });
+    }
+    readProtection = "partial";
     if (servers.size > 0) {
       warnings.push(`MCP servers in ${file} are active in every Hermes session, not only here`);
     }
-    if (hooks.length > 0) {
-      operations.push({
-        kind: "write",
-        path: hookRunnerPath("hermes"),
-        content: HOOK_RUNNER,
-        readonly: true,
-      });
-      warnings.push("Hermes asks you to approve each new or changed hook in hermes chat");
-    }
+    operations.push({
+      kind: "write",
+      path: hookRunnerPath("hermes"),
+      content: HOOK_RUNNER,
+      readonly: true,
+    });
+    warnings.push("Hermes asks you to approve each new or changed hook in hermes chat");
   }
 
   return {
     agent: "hermes" as const,
     scopes: ctx.scopes,
-    readProtection: "unsupported" as const,
+    readProtection,
+    readProtectionFile: file,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,

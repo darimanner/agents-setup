@@ -197,7 +197,7 @@ function plan(ctx: AdapterContext) {
   }
 
   if (ctx.autoSync) {
-    operations.push(...autosyncFiles("claude-code", ctx.root, ctx.autoSync.cli), {
+    operations.push(...autosyncFiles("claude-code", ctx.root, ctx.autoSync.cli, reads.expanded), {
       kind: "merge-json-item",
       path: SETTINGS,
       key: ["hooks", "SessionStart"],

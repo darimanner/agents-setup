@@ -116,9 +116,12 @@ describe("opencode secret files", () => {
     ops.flatMap((op) => (op.kind === "merge-json" && isRead(op) ? [[op.key[2], op.value]] : []));
 
   it("denies reads with wildcards that match from any start folder, exceptions last", () => {
-    const { operations, readProtection } = planWith(opencode, {
-      "api/.agents/permissions.yaml": 'read:\n  deny: ["secrets/**"]\n',
-    });
+    const root = makeRepo({ "web/.env.example": "x\n" });
+    const { operations, readProtection } = planWith(
+      opencode,
+      { "api/.agents/permissions.yaml": 'read:\n  deny: ["secrets/**"]\n' },
+      root,
+    );
     const rules = reads(operations);
     expect(rules).toEqual(
       expect.arrayContaining([
@@ -127,9 +130,13 @@ describe("opencode secret files", () => {
         ["*.pem", "deny"],
         ["api/secrets/*", "deny"],
         ["*/api/secrets/*", "deny"],
-        [".env.example", "allow"],
-        ["*/.env.example", "allow"],
+        // OpenCode's * crosses folders, so exceptions name the existing files exactly.
+        ["web/.env.example", "allow"],
+        [`${root}/web/.env.example`, "allow"],
       ]),
+    );
+    expect(rules.filter(([, e]) => e === "allow").every(([w]) => !String(w).includes("*"))).toBe(
+      true,
     );
     // OpenCode lets the last matching rule win.
     const firstAllow = rules.findIndex(([, effect]) => effect === "allow");

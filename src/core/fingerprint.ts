@@ -1,3 +1,4 @@
+import { ruleSet } from "./permissions.js";
 import type { ApprovalItem } from "./plan.js";
 import { sha256, stableStringify } from "./stable.js";
 import type { AgentId, LayerContent, McpServer } from "./types.js";
@@ -67,5 +68,7 @@ export function approvalItems(contents: LayerContent[], agent: AgentId): Approva
       );
     }
   }
+  // Only Hermes needs a hook and global deny rules for this; elsewhere deny rules are free.
+  if (agent === "hermes") items.push(item("permissions", ".", "secrets", ruleSet(contents)));
   return items;
 }

@@ -171,10 +171,21 @@ export function execute(
     contentHash: prepared.contentHash,
     external: prepared.adapter.externalFiles?.() ?? [],
   });
+  // Never report a level for rules that did not reach the agent's config.
   const carrier = plan.readProtectionFile;
-  if (carrier && report.skipped.some((s) => s.path === carrier)) {
+  const gated = new Set(
+    plan.operations.flatMap((op) => (op.path === carrier && op.approval ? [op.approval] : [])),
+  );
+  const notDenied = (warning: string) => {
     plan.readProtection = "none";
-    plan.warnings.push(`${carrier} was skipped, so secret files are not denied`);
+    plan.warnings.push(warning);
+  };
+  if (carrier && report.skipped.some((s) => s.path === carrier)) {
+    notDenied(`${carrier} was skipped, so secret files are not denied`);
+  } else if (carrier && report.errors.some((e) => e.startsWith(`${carrier}:`))) {
+    notDenied(`${carrier} could not be changed, so secret files are not denied`);
+  } else if (report.pending.some((p) => gated.has(p.id) && !options.approved[p.id])) {
+    notDenied("the secret-file rules wait for approval, so secret files are not denied yet");
   }
   if (plan.readProtection) state.readProtection = plan.readProtection;
   if (prepared.allowGlobal) state.allowGlobal = true;
@@ -193,6 +204,10 @@ export function describeItem(item: ApprovalItem): string {
   if (item.kind === "mcp" && d.transport === "http") return `${where}: http ${String(d.url)}`;
   if (item.kind === "mcp") {
     return `${where}: runs ${[d.command, ...((d.args as string[]) ?? [])].join(" ")}`;
+  }
+  if (item.kind === "permissions") {
+    const deny = (d.deny as string[]) ?? [];
+    return `${where}: blocks reading ${plural(deny.length, "secret glob")} in this repo, and shell commands naming them in every Hermes session`;
   }
   if (item.kind === "hook") {
     const match = d.match ? ` ${String(d.match)}` : "";

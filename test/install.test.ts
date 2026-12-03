@@ -171,6 +171,31 @@ describe("secret files", () => {
     expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
   });
 
+  it("reports no protection when the settings file cannot be changed", async () => {
+    const root = makeRepo({ ...REPO, ".claude/settings.local.json": "{ not json\n" });
+    const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: .claude/settings.local.json could not be changed, so secret files are not denied",
+    );
+  });
+
+  it("calls an install from before secret files out of date", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code", "--yes"]);
+    const path = join(root, ".agents/.state/claude-code.json");
+    const { readProtection: _, ...old } = json(root, ".agents/.state/claude-code.json");
+    writeFileSync(path, JSON.stringify(old));
+    expect((await exec(root, ["status"])).stdout).toContain(
+      "claude-code: scopes ., out of date, run agents-setup sync\n",
+    );
+    const check = await exec(root, ["sync", "--check"]);
+    expect(check.code).toBe(1);
+    expect(check.stdout).toContain("out of date");
+    await exec(root, ["sync"]);
+    expect((await exec(root, ["status"])).stdout).toContain("up to date, secret files: hard");
+  });
+
   it("keeps the personal permissions file of any layer out of git", async () => {
     const root = makeRepo(REPO);
     await exec(root, ["install", "--agent", "claude-code", "--scope", "all", "--yes"]);
@@ -314,7 +339,7 @@ describe("install for opencode", () => {
       instructions: [".agents/rules/general.md", "frontend/.agents/rules/react.md"],
       mcp: { docs: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true } },
     });
-    expect(permission.read).toMatchObject({ ".env": "deny", ".env.example": "allow" });
+    expect(permission.read).toMatchObject({ ".env": "deny", "*/.env": "deny" });
     expect(readFileSync(join(root, "opencode.json"), "utf8")).toBe('{ "model": "mine" }\n');
     const status = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
     expect(status).toBe("");
@@ -350,10 +375,24 @@ describe("install for hermes", () => {
     expect(text).toContain("# mine\nmodel: hermes-4\n");
     expect(text).toContain(`# managed by agents-setup for ${root}`);
     expect(text).toContain("on_session_end:");
+    expect(text).toContain("pre_tool_call:");
+    expect(text).toMatch(/approvals:\n\s+deny:\n/);
+    expect(install.stdout).toContain("  secret files: partial\n");
     expect(json(root, ".agents/.state/hermes.json").allowGlobal).toBe(true);
 
     expect((await exec(root, ["uninstall", "--agent", "hermes"])).code).toBe(0);
     expect(readFileSync(config, "utf8")).toBe(MINE);
+  });
+
+  it("reports no protection while the Hermes rules wait for approval", async () => {
+    hermesHome();
+    const root = makeRepo(REPO);
+    const install = await exec(root, ["install", "--agent", "hermes", "--allow-global"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: the secret-file rules wait for approval, so secret files are not denied yet",
+    );
+    expect(json(root, ".agents/.state/hermes.json").readProtection).toBe("none");
   });
 
   it("writes nothing global without consent", async () => {

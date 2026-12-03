@@ -22,7 +22,7 @@ export type Operation =
 export interface ApprovalItem {
   /** `<kind>:<layer>:<name>` */
   id: string;
-  kind: "hook" | "mcp" | "plugin";
+  kind: "hook" | "mcp" | "plugin" | "permissions";
   layer: string;
   name: string;
   fingerprint: string;

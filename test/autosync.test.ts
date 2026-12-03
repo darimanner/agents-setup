@@ -56,6 +56,16 @@ describe("auto-sync stamp", () => {
     writeFiles(root, { "frontend/web/.agents/rules/b.md": "- B.\n" });
     expect(computeStamp(root)).not.toBe(edited);
   });
+
+  it("notices a new file under a watched glob, even an ignored one", () => {
+    const root = makeRepo({ ...LAYERS, ".gitignore": "*.local\n" });
+    const watched = ["**/*.local"];
+    const before = computeStamp(root, watched);
+    expect(computeStamp(root, [])).toBe(computeStamp(root));
+    writeFiles(root, { "api/x.local": "s\n" });
+    expect(computeStamp(root)).toBe(computeStamp(root, []));
+    expect(computeStamp(root, watched)).not.toBe(before);
+  });
 });
 
 describe("auto-sync script", () => {
@@ -64,6 +74,29 @@ describe("auto-sync script", () => {
     installScript(root, join(root, "cli.mjs"));
     expect(runHook(root).status).toBe(0);
     expect(existsSync(join(root, "synced.txt"))).toBe(false);
+  });
+
+  it("syncs when a file appears under a glob that is enforced per file", () => {
+    const root = makeRepo({ ...LAYERS, "cli.mjs": FAKE_CLI, ".gitignore": "*.local\n" });
+    const script = autosyncPath("claude-code");
+    writeFiles(root, {
+      [script]: autosyncScript("claude-code", join(root, "cli.mjs"), ["**/*.local"]),
+      [stampPath("claude-code")]: `${computeStamp(root, ["**/*.local"])}\n`,
+    });
+    expect(runHook(root).status).toBe(0);
+    expect(existsSync(join(root, "synced.txt"))).toBe(false);
+    writeFiles(root, { "x.local": "s\n" });
+    runHook(root);
+    expect(existsSync(join(root, "synced.txt"))).toBe(true);
+  });
+
+  it("watches the globs Claude Code and Codex enforce per file", () => {
+    const files = { ".env.example": "x\n" };
+    for (const adapter of [claudeCode, codex]) {
+      const { operations } = planWith(adapter, files, makeRepo({}), { autoSync: { cli: "/x" } });
+      const script = operations.find((op) => op.path === autosyncPath(adapter.id));
+      expect(script?.kind === "write" && script.content).toContain("'**/.env.*'");
+    }
   });
 
   it("syncs its agent after a change, also from a subfolder", () => {

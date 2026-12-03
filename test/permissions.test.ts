@@ -57,6 +57,16 @@ describe("parsePermissions", () => {
     expect(permissions.deny).toEqual([]);
   });
 
+  it("reads a folder with a trailing slash as everything in it", () => {
+    const { permissions } = parsePermissions(".", "p.yaml", 'read:\n  deny: ["secrets/"]\n');
+    expect(permissions.deny).toEqual(["secrets/**"]);
+  });
+
+  it.each(["[ab].txt", "!keep.txt"])("rejects %s, which agents and git read differently", (g) => {
+    const text = `read:\n  deny: ["${g}"]\n`;
+    expect(parsePermissions(".", "p.yaml", text).diagnostics[0]?.message).toContain(g);
+  });
+
   it("keeps defaults to the root layer", () => {
     const nested = parsePermissions("api", "api/.agents/permissions.yaml", "defaults: false\n");
     expect(nested.diagnostics[0]).toMatchObject({

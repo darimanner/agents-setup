@@ -38,7 +38,15 @@ export function parsePermissions(
       );
       continue;
     }
-    permissions[kind] = globs;
+    // Git pathspecs and agent rule syntaxes read these as classes or negation; our matcher does not.
+    const special = globs.find((g) => /[[\]]/.test(g) || g.startsWith("!"));
+    if (special !== undefined) {
+      diagnostics.push(
+        error(file, `read.${kind}: ${special} uses [ ] or a leading !; list the files instead`),
+      );
+      continue;
+    }
+    permissions[kind] = globs.map((g) => (g.endsWith("/") ? `${g}**` : g));
   }
   diagnostics.push(...unknownKeys(file, read, ["deny", "allow"], "read"));
   return { permissions, diagnostics };
