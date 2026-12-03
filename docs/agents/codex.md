@@ -41,6 +41,15 @@ a patch that touches several files runs the hook once per matching file), and `S
 Auto-sync is a `SessionStart` hook that runs `.agents/.state/bin/autosync-codex.sh`. Like
 every project hook, Codex runs it only after you review it with `/hooks`, once.
 
+Secret files are denied through a permission profile named `agents-setup`: it sets
+`default_permissions`, extends the built-in `:workspace` profile and adds a `"<glob>" =
+"deny"` entry per rule under `filesystem.":workspace_roots"`. The repo root is listed in
+the profile's `workspace_roots`, because Codex applies those globs from the folder it
+starts in, and a session started in `frontend/` would otherwise read the root `.env`. A
+path rule does not reopen a file under a deny glob, so a glob that covers an exception,
+such as `**/.env.*` next to `.env.example`, becomes one entry per existing file; run
+`sync` after adding such a file. Checked with `codex sandbox` on Codex 0.172.0 (macOS).
+
 Plugins need a `marketplace`. Give it a `source` (`owner/repo` for GitHub or a git URL) to
 have the marketplace added too, or add it yourself with `codex plugin marketplace add`.
 
@@ -58,3 +67,9 @@ have the marketplace added too, or add it yourself with `codex plugin marketplac
   CLI says so. A file tracked by git is never changed either.
 - In a linked git worktree, Codex reads project hooks from the main checkout. agents-setup
   warns.
+- Secret files are left to you when you chose a permission profile yourself
+  (`default_permissions` in either config) or set `sandbox_mode`, which turns profiles off.
+  The CLI warns and `status` says `none`. Deny rules bind the commands Codex runs in its
+  sandbox; a command you approve to run outside it can still read the file.
+- On Linux and Windows, Codex expands `**` deny globs before each sandboxed process starts,
+  so a matching file created while a long-running process is up stays readable to it.

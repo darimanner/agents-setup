@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { opencode } from "../src/adapters/opencode.js";
-import { planWith } from "./helpers.js";
+import type { Operation } from "../src/core/plan.js";
+import { makeRepo, planWith } from "./helpers.js";
 
-const planFor = (files: Record<string, string>) => planWith(opencode, files);
+const isRead = (op: Operation) => op.kind === "merge-json" && op.key[0] === "permission";
+
+/** The plan without the built-in secret-file rules, which every plan has. */
+const planFor = (files: Record<string, string>) => {
+  const plan = planWith(opencode, files);
+  return { ...plan, operations: plan.operations.filter((op) => !isRead(op)) };
+};
 const CONFIG = ".opencode/opencode.jsonc";
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: x\n---\n`;
 
@@ -101,5 +108,47 @@ describe("opencode adapter", () => {
     expect(warnings).toEqual([
       "Skills in frontend/.agents/skills load only when OpenCode starts in frontend or below",
     ]);
+  });
+});
+
+describe("opencode secret files", () => {
+  const reads = (ops: Operation[]) =>
+    ops.flatMap((op) => (op.kind === "merge-json" && isRead(op) ? [[op.key[2], op.value]] : []));
+
+  it("denies reads with wildcards that match from any start folder, exceptions last", () => {
+    const { operations, readProtection } = planWith(opencode, {
+      "api/.agents/permissions.yaml": 'read:\n  deny: ["secrets/**"]\n',
+    });
+    const rules = reads(operations);
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        [".env", "deny"],
+        ["*/.env", "deny"],
+        ["*.pem", "deny"],
+        ["api/secrets/*", "deny"],
+        ["*/api/secrets/*", "deny"],
+        [".env.example", "allow"],
+        ["*/.env.example", "allow"],
+      ]),
+    );
+    // OpenCode lets the last matching rule win.
+    const firstAllow = rules.findIndex(([, effect]) => effect === "allow");
+    expect(rules.slice(firstAllow).every(([, effect]) => effect === "allow")).toBe(true);
+    for (const op of operations.filter(isRead)) {
+      expect(op).toMatchObject({ path: CONFIG, key: ["permission", "read", expect.any(String)] });
+      expect(op.approval).toBeUndefined();
+    }
+    // Shell commands are not covered.
+    expect(readProtection).toBe("partial");
+  });
+
+  it("leaves a config that uses the v2 permissions list alone", () => {
+    const root = makeRepo({ [CONFIG]: '{ "permissions": [] }\n' });
+    const { operations, warnings, readProtection } = planWith(opencode, {}, root);
+    expect(operations.filter(isRead)).toEqual([]);
+    expect(warnings).toContain(
+      `OpenCode: ${CONFIG} uses the v2 permissions list, and agents-setup writes the v1 permission key, so secret files are not denied`,
+    );
+    expect(readProtection).toBe("none");
   });
 });

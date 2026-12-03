@@ -8,7 +8,16 @@ import type { Operation } from "../src/core/plan.js";
 import { makeRepo, planWith } from "./helpers.js";
 
 const CONFIG = ".codex/config.toml";
-const planFor = (files: Record<string, string>) => planWith(codex, files);
+const isPermission = (op: Operation) =>
+  op.kind !== "symlink" &&
+  "key" in op &&
+  (op.key[0] === "default_permissions" || op.key[0] === "permissions");
+
+/** The plan without the built-in secret-file rules, which every plan has. */
+const planFor = (files: Record<string, string>, root?: string) => {
+  const plan = planWith(codex, files, root);
+  return { ...plan, operations: plan.operations.filter((op) => !isPermission(op)) };
+};
 const value = (ops: Operation[], key: string) =>
   ops.find((op) => op.kind !== "symlink" && "key" in op && op.key.join(" ") === key);
 
@@ -126,10 +135,66 @@ describe("codex adapter", () => {
       join(codexHome, "config.toml"),
       `[projects."${root}"]\ntrust_level = "trusted"\n`,
     );
-    const trusted = planWith(codex, files, root);
+    const trusted = planFor(files, root);
     expect(trusted.operations).toHaveLength(1);
     expect(trusted.warnings).toEqual([
       "AGENTS.override.md exists, so Codex reads it instead of AGENTS.md there",
     ]);
+  });
+});
+
+describe("codex secret files", () => {
+  const PROFILE = ["permissions", "agents-setup"];
+  const denied = (ops: Operation[]) =>
+    ops.flatMap((op) =>
+      op.kind === "merge-json" && op.key.join(" ").startsWith(`${PROFILE.join(" ")} filesystem`)
+        ? [op.key.at(-1)]
+        : [],
+    );
+
+  it("selects its own profile that denies the secret globs from the repo root", () => {
+    const root = makeRepo({});
+    const { operations, readProtection } = planWith(codex, {}, root);
+    const ops = operations.filter(isPermission);
+    expect(value(ops, "default_permissions")).toMatchObject({ value: "agents-setup" });
+    expect(value(ops, `${PROFILE.join(" ")} extends`)).toMatchObject({ value: ":workspace" });
+    // Codex applies these globs from each workspace root; the repo root must be one of them.
+    expect(value(ops, `${PROFILE.join(" ")} workspace_roots ${root}`)).toMatchObject({
+      value: true,
+    });
+    expect(denied(ops)).toEqual(expect.arrayContaining(["**/.env", "**/.env.*", "**/*.pem"]));
+    for (const op of ops) {
+      expect(op).toMatchObject({ path: CONFIG });
+      expect(op.approval).toBeUndefined();
+    }
+    expect(readProtection).toBe("hard");
+  });
+
+  it("lists files one by one where an exception sits under a glob", () => {
+    const root = makeRepo({ ".env.example": "x\n", "api/.env.prod": "x\n" });
+    const ops = planWith(codex, {}, root).operations;
+    expect(denied(ops)).not.toContain("**/.env.*");
+    expect(denied(ops)).toContain("api/.env.prod");
+    expect(denied(ops).join(" ")).not.toContain("example");
+  });
+
+  it("leaves a default_permissions the user chose alone", () => {
+    const root = makeRepo({ ".codex/config.toml": 'default_permissions = "mine"\n' });
+    const { operations, warnings, readProtection } = planWith(codex, {}, root);
+    expect(operations.filter(isPermission)).toEqual([]);
+    expect(warnings).toContain(
+      "Codex: .codex/config.toml sets its own default_permissions, so secret files are not denied there",
+    );
+    expect(readProtection).toBe("none");
+  });
+
+  it("leaves the user's global default_permissions or sandbox_mode alone", () => {
+    for (const line of ['default_permissions = ":read-only"\n', 'sandbox_mode = "read-only"\n']) {
+      writeFileSync(join(codexHome, "config.toml"), line);
+      const { operations, warnings, readProtection } = planWith(codex, {}, makeRepo({}));
+      expect(operations.filter(isPermission)).toEqual([]);
+      expect(warnings.join("\n")).toContain("so secret files are not denied");
+      expect(readProtection).toBe("none");
+    }
   });
 });

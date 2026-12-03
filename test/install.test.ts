@@ -309,10 +309,12 @@ describe("install for opencode", () => {
     });
     const install = await exec(root, ["install", "--agent", "opencode", "--scope", "all", "--yes"]);
     expect(install.code).toBe(0);
-    expect(json(root, ".opencode/opencode.jsonc")).toEqual({
+    const { permission, ...rest } = json(root, ".opencode/opencode.jsonc");
+    expect(rest).toEqual({
       instructions: [".agents/rules/general.md", "frontend/.agents/rules/react.md"],
       mcp: { docs: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true } },
     });
+    expect(permission.read).toMatchObject({ ".env": "deny", ".env.example": "allow" });
     expect(readFileSync(join(root, "opencode.json"), "utf8")).toBe('{ "model": "mine" }\n');
     const status = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
     expect(status).toBe("");
@@ -382,5 +384,28 @@ describe("install for codex", () => {
     expect((await exec(root, ["uninstall", "--agent", "claude-code"])).code).toBe(0);
     expect(existsSync(join(root, ".agents/.state/bin/hook-codex.mjs"))).toBe(true);
     expect(existsSync(join(root, ".agents/.state/bin/hook-claude-code.mjs"))).toBe(false);
+  });
+
+  it("writes its permission profile and removes it on uninstall", async () => {
+    const root = makeRepo(REPO);
+    expect((await exec(root, ["install", "--agent", "codex", "--yes"])).code).toBe(0);
+    const config = readFileSync(join(root, ".codex/config.toml"), "utf8");
+    expect(config).toContain('default_permissions = "agents-setup"');
+    expect(config).toContain('"**/.env" = "deny"');
+    expect((await exec(root, ["uninstall", "--agent", "codex"])).code).toBe(0);
+    expect(existsSync(join(root, ".codex/config.toml"))).toBe(false);
+  });
+
+  it("reports no protection when the user's own config is left alone", async () => {
+    const mine = '# mine\nmodel = "o3"\n';
+    const root = makeRepo({ ...REPO, ".codex/config.toml": mine });
+    const install = await exec(root, ["install", "--agent", "codex", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: .codex/config.toml was skipped, so secret files are not denied",
+    );
+    expect(readFileSync(join(root, ".codex/config.toml"), "utf8")).toBe(mine);
+    const status = await exec(root, ["status"]);
+    expect(status.stdout).toContain("codex: scopes ., up to date, secret files: none\n");
   });
 });

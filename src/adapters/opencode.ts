@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { plural } from "../commands/format.js";
 import { approvalId } from "../core/fingerprint.js";
+import { ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import type { McpServer, PluginRef } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
@@ -33,6 +36,44 @@ function serverConfig(server: McpServer): Record<string, unknown> {
 
 const pluginSpec = (plugin: PluginRef) =>
   plugin.version ? `${plugin.name}@${plugin.version}` : plugin.name;
+
+/**
+ * OpenCode wildcards: `*` crosses folders and the path is relative to where OpenCode starts
+ * (or absolute), so each glob also gets a `*\/` variant that matches under any prefix.
+ */
+function wildcards(glob: string): string[] {
+  const at = glob.indexOf("**/");
+  if (at < 0) return [glob.replaceAll("**", "*")];
+  const head = glob.slice(0, at);
+  return wildcards(glob.slice(at + 3)).flatMap((tail) => [head + tail, `${head}*/${tail}`]);
+}
+
+const anywhere = (globs: string[]) => [
+  ...new Set(globs.flatMap(wildcards).flatMap((w) => (w.startsWith("*") ? [w] : [w, `*/${w}`]))),
+];
+
+function usesV2Permissions(root: string): boolean {
+  try {
+    return "permissions" in JSON.parse(readFileSync(join(root, CONFIG), "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/** One `permission.read` entry per wildcard; the last match wins, so exceptions go last. */
+function readOps(ctx: AdapterContext): Operation[] {
+  const rules = ruleSet(ctx.contents);
+  const entries = [
+    ...anywhere(rules.deny).map((w) => [w, "deny"]),
+    ...anywhere(rules.allow).map((w) => [w, "allow"]),
+  ];
+  return entries.map(([pattern, effect]) => ({
+    kind: "merge-json",
+    path: CONFIG,
+    key: ["permission", "read", pattern as string],
+    value: effect,
+  }));
+}
 
 function plan(ctx: AdapterContext) {
   const operations: Operation[] = [];
@@ -91,10 +132,21 @@ function plan(ctx: AdapterContext) {
     warnings.push(`${plural(hooks, "hook")} skipped: hooks for OpenCode are not supported yet`);
   }
 
+  const v2 = usesV2Permissions(ctx.root);
+  if (v2) {
+    warnings.push(
+      `OpenCode: ${CONFIG} uses the v2 permissions list, and agents-setup writes the v1 permission key, so secret files are not denied`,
+    );
+  } else {
+    operations.push(...readOps(ctx));
+  }
+
   return {
     agent: "opencode" as const,
     scopes: ctx.scopes,
-    readProtection: "unsupported" as const,
+    // No reliable shell pattern for file names exists, so commands like `cat` are not covered.
+    readProtection: v2 ? ("none" as const) : ("partial" as const),
+    readProtectionFile: CONFIG,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
