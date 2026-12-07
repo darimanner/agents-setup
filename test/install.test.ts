@@ -561,3 +561,39 @@ describe("cursor", () => {
     );
   });
 });
+
+describe("copilot", () => {
+  const SETTINGS = ".github/copilot/settings.local.json";
+
+  it("writes .github files, keeps them out of git and removes them on uninstall", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "frontend/.agents/skills/ui/SKILL.md": "---\nname: ui\ndescription: x\n---\n",
+    });
+    const install = await exec(root, ["install", "--agent", "copilot", "--scope", "all", "--yes"]);
+    expect(install.code).toBe(0);
+    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(json(root, SETTINGS).hooks.PreToolUse).toHaveLength(1);
+    expect(json(root, SETTINGS).hooks.SessionStart).toHaveLength(1);
+    expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
+    expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
+    expect(
+      existsSync(join(root, ".github/instructions/agents-setup/frontend__react.instructions.md")),
+    ).toBe(true);
+    const status = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(status).not.toContain(".github");
+
+    await exec(root, ["uninstall", "--agent", "copilot"]);
+    expect(existsSync(join(root, ".github"))).toBe(false);
+  });
+
+  it("leaves committed local settings alone and says secret files are not denied", async () => {
+    const root = makeRepo({ ...REPO, [SETTINGS]: "{}\n" });
+    execFileSync("git", ["add", SETTINGS], { cwd: root });
+    const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+  });
+});

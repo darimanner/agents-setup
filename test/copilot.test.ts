@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { copilot } from "../src/adapters/copilot.js";
 import type { Operation } from "../src/core/plan.js";
-import { planWith } from "./helpers.js";
+import { makeRepo, planWith } from "./helpers.js";
 
 const SETTINGS = ".github/copilot/settings.local.json";
 const MCP = ".github/mcp.json";
@@ -92,6 +92,36 @@ describe("copilot adapter", () => {
     expect(warnings).toEqual([expect.stringContaining('"db" from frontend is active')]);
   });
 
+  it("maps hooks to Copilot's Claude-style events in local settings", () => {
+    const { operations, approvals } = planFor({
+      ".agents/hooks.yaml":
+        "hooks:\n  fmt: { event: after-edit, match: '**/*.py', command: 'ruff format {file}' }\n  guard: { event: before-tool, match: Bash, command: ./guard.sh }\n  hello: { event: session-start, command: echo hi }\n  bye: { event: stop, command: echo bye }\n",
+    });
+    const hooks = operations.filter((op) => op.kind === "merge-json-item");
+    expect(hooks.map((op) => op.kind === "merge-json-item" && [op.path, op.key, op.id])).toEqual([
+      [SETTINGS, ["hooks", "PostToolUse"], ".:fmt"],
+      [SETTINGS, ["hooks", "PreToolUse"], ".:guard"],
+      [SETTINGS, ["hooks", "SessionStart"], ".:hello"],
+      [SETTINGS, ["hooks", "Stop"], ".:bye"],
+    ]);
+    const value = (i: number) => {
+      const op = hooks[i];
+      return op?.kind === "merge-json-item" ? op.value : undefined;
+    };
+    expect(value(0)).toMatchObject({ type: "command", matcher: "Write|Edit", timeoutSec: 60 });
+    expect(value(1)).toMatchObject({
+      matcher: "Bash",
+      command: expect.stringContaining(RUNNER),
+    });
+    expect(value(2)).not.toHaveProperty("matcher");
+    expect(approvals.map((a) => a.id)).toEqual([
+      "hook:.:fmt",
+      "hook:.:guard",
+      "hook:.:hello",
+      "hook:.:bye",
+    ]);
+  });
+
   it("enables its plugins in local settings", () => {
     const { operations, warnings, approvals } = planFor({
       ".agents/plugins.yaml":
@@ -117,5 +147,38 @@ describe("copilot adapter", () => {
     expect(warnings).toEqual([
       'Plugin "loose" (.) has no marketplace; GitHub Copilot needs one, skipped',
     ]);
+  });
+});
+
+describe("copilot secret files and auto-sync", () => {
+  it("denies secret reads with a PreToolUse hook on Read, without approval", () => {
+    const { operations, readProtection, readProtectionFile } = planWith(copilot, {});
+    const read = operations.filter(isRead);
+    expect(read).toHaveLength(1);
+    expect(read[0]).toMatchObject({ path: SETTINGS, key: ["hooks", "PreToolUse"] });
+    expect(read[0] && "approval" in read[0]).toBe(false);
+    const value = read[0]?.kind === "merge-json-item" ? read[0].value : undefined;
+    expect(value).toMatchObject({ type: "command", matcher: "Read", timeoutSec: 30 });
+    expect(JSON.stringify(value)).toContain('\\"format\\":\\"copilot\\"');
+    expect(readProtection).toBe("partial");
+    expect(readProtectionFile).toBe(SETTINGS);
+    expect(operations).toContainEqual(expect.objectContaining({ kind: "write", path: RUNNER }));
+  });
+
+  it("checks for layer changes when a session starts", () => {
+    const { operations } = planWith(copilot, {}, makeRepo({}), {
+      autoSync: { cli: "/x/main.js" },
+    });
+    expect(operations).toContainEqual({
+      kind: "merge-json-item",
+      path: SETTINGS,
+      key: ["hooks", "SessionStart"],
+      id: "agents-setup:auto-sync",
+      value: {
+        type: "command",
+        command: expect.stringContaining(".agents/.state/bin/autosync-copilot.sh"),
+        timeoutSec: 60,
+      },
+    });
   });
 });

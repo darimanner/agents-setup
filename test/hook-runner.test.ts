@@ -242,6 +242,45 @@ describe("hook runner", () => {
     expect(JSON.parse(cursor(root, own, '{"tool_name":"Shell"}'))).toEqual({ permission: "deny" });
   });
 
+  it("denies Copilot reads of secret files with exit 2 and a reason", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      format: "copilot",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const read = (path: string) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+        cwd: root,
+        input: JSON.stringify({
+          hook_event_name: "PreToolUse",
+          cwd: root,
+          tool_name: "Read",
+          tool_input: { path },
+        }),
+        encoding: "utf8",
+      });
+    const denied = read("api/.env");
+    expect(denied.status).toBe(2);
+    expect(JSON.parse(denied.stdout)).toEqual({
+      permissionDecision: "deny",
+      permissionDecisionReason:
+        "agents-setup: api/.env is a secret file; ask the user to add an exception",
+    });
+    expect(denied.stderr).toContain("api/.env is a secret file");
+    const open = read("api/.env.example");
+    expect([open.status, open.stdout]).toEqual([0, ""]);
+    // Without the runner nothing is printed and the read goes through.
+    const bare = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+      cwd: makeRepo({}),
+      input: "{}",
+      encoding: "utf8",
+    });
+    expect([bare.status, bare.stdout]).toEqual([0, ""]);
+  });
+
   it("formats the file Cursor edited", () => {
     const root = setup({ "a.py": "" }, hookRunnerPath("cursor"));
     const spec: HookSpec = {

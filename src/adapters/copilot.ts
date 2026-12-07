@@ -1,7 +1,10 @@
+import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
+import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
+import { ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
-import type { McpServer, Rule } from "../core/types.js";
+import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import { marketplacePluginOps } from "./marketplace.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -10,6 +13,22 @@ const SETTINGS = ".github/copilot/settings.local.json";
 // The root .mcp.json belongs to the Claude Code adapter; Copilot reads both files.
 const MCP = ".github/mcp.json";
 const RULES_DIR = ".github/instructions/agents-setup";
+
+/** PascalCase names give Claude-style payloads (`tool_input`) and tool names in matchers. */
+const EVENTS: Record<HookEvent, string> = {
+  "session-start": "SessionStart",
+  "before-tool": "PreToolUse",
+  "after-edit": "PostToolUse",
+  stop: "Stop",
+};
+
+/** One inline hook entry; an invalid one would reject every hook in the file. */
+const entry = (command: string, timeoutSec: number, matcher?: string) => ({
+  type: "command",
+  command,
+  ...(matcher !== undefined && { matcher }),
+  timeoutSec,
+});
 
 function rulePath(rule: Rule): string {
   const prefix = rule.layer === "." ? "" : `${rule.layer.replaceAll("/", "__")}__`;
@@ -84,6 +103,28 @@ function plan(ctx: AdapterContext) {
         );
       }
     }
+    for (const hook of content.hooks) {
+      const command = runnerCommand("copilot", ".", {
+        event: hook.event,
+        layer: hook.layer,
+        ...(hook.match !== undefined && { match: hook.match }),
+        command: hook.command,
+      });
+      const matcher =
+        hook.event === "after-edit"
+          ? "Write|Edit"
+          : hook.event === "before-tool"
+            ? hook.match
+            : undefined;
+      operations.push({
+        kind: "merge-json-item",
+        path: SETTINGS,
+        key: ["hooks", EVENTS[hook.event]],
+        id: `${hook.layer}:${hook.name}`,
+        value: entry(command, 60, matcher),
+        approval: approvalId("hook", hook.layer, hook.name),
+      });
+    }
     for (const plugin of content.plugins) {
       if (plugin.agent !== "copilot") continue;
       operations.push(
@@ -98,9 +139,39 @@ function plan(ctx: AdapterContext) {
     }
   }
 
+  // Decided at read time by agents-setup's own runner, which only narrows access: no
+  // approval. Shell, grep and MCP reads stay open, hence partial.
+  const deny = runnerCommand("copilot", ".", {
+    event: "deny-read",
+    layer: ".",
+    format: "copilot",
+    ...ruleSet(ctx.contents),
+  });
+  operations.push(
+    {
+      kind: "merge-json-item",
+      path: SETTINGS,
+      key: ["hooks", "PreToolUse"],
+      id: "agents-setup:secrets",
+      value: entry(deny, 30, "Read"),
+    },
+    { kind: "write", path: hookRunnerPath("copilot"), content: HOOK_RUNNER, readonly: true },
+  );
+  if (ctx.autoSync) {
+    operations.push(...autosyncFiles("copilot", ctx.root, ctx.autoSync.cli), {
+      kind: "merge-json-item",
+      path: SETTINGS,
+      key: ["hooks", "SessionStart"],
+      id: AUTOSYNC_ID,
+      value: entry(autosyncCommand("copilot", "."), 60),
+    });
+  }
+
   return {
     agent: "copilot" as const,
     scopes: ctx.scopes,
+    readProtection: "partial" as const,
+    readProtectionFile: SETTINGS,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,

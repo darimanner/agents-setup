@@ -12,8 +12,11 @@ export interface HookSpec {
   /** `deny-read` only: repo-relative globs, as in a `RuleSet`. */
   deny?: string[];
   allow?: string[];
-  /** Cursor reads a decision from every permission hook and blocks on anything else. */
-  format?: "cursor";
+  /**
+   * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
+   * denies on exit 2. Unset: Claude Code, Codex and Hermes shapes.
+   */
+  format?: "cursor" | "copilot";
 }
 
 /**
@@ -71,7 +74,7 @@ const allow = (code) => {
 // the session folder, so a session started elsewhere cannot read this repo's secrets either.
 // Both the path as given and its target count, so a link to a secret outside stays closed.
 if (spec.event === "deny-read") {
-  const path = cursor ? data && data.file_path : tool.path;
+  const path = cursor ? data && data.file_path : (tool.path ?? tool.file_path);
   if (typeof path !== "string") allow(0);
   const given = [relative(root, resolve(cwd, path)), relative(real(root), resolve(real(cwd), path))];
   const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
@@ -80,6 +83,13 @@ if (spec.event === "deny-read") {
   );
   if (rel === undefined) allow(0);
   const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+  if (spec.format === "copilot") {
+    // Exit 2 denies whatever the output says; the JSON carries the reason to the agent.
+    const reason = { permissionDecision: "deny", permissionDecisionReason: message };
+    process.stdout.write(JSON.stringify(reason));
+    process.stderr.write(message + "\n");
+    process.exit(2);
+  }
   const decision = cursor ? { permission: "deny", user_message: message } : { action: "block", message };
   process.stdout.write(JSON.stringify(decision));
   process.exit(0);
