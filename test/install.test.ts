@@ -237,6 +237,14 @@ describe("secret files", () => {
     expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
   });
 
+  it("denies secret files while an MCP server in the same settings waits for approval", async () => {
+    const root = makeRepo(REPO);
+    const install = await exec(root, ["install", "--agent", "claude-code"]);
+    expect(install.stdout).toContain("waiting for approval:");
+    expect(install.stdout).toContain("  secret files: hard\n");
+    expect(json(root, ".claude/settings.local.json").permissions.deny).toContain("Read(/**/.env)");
+  });
+
   it("reports no protection when the settings file cannot be changed", async () => {
     const root = makeRepo({ ...REPO, ".claude/settings.local.json": "{ not json\n" });
     const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);

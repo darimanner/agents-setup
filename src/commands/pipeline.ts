@@ -173,8 +173,11 @@ export function execute(
   });
   // Never report a level for rules that did not reach the agent's config.
   const carrier = plan.readProtectionFile;
+  // Only the rules' own approval gates them (Hermes); the carrier may hold other pending items.
   const gated = new Set(
-    plan.operations.flatMap((op) => (op.path === carrier && op.approval ? [op.approval] : [])),
+    plan.operations.flatMap((op) =>
+      op.path === carrier && op.approval?.startsWith("permissions:") ? [op.approval] : [],
+    ),
   );
   const notDenied = (warning: string) => {
     plan.readProtection = "none";
