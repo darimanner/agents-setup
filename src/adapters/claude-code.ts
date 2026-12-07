@@ -7,7 +7,8 @@ import { layerPrefix, rootPaths } from "../core/load.js";
 import { expandForExceptions, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
-import type { HookEvent, McpServer, PluginRef, Rule } from "../core/types.js";
+import type { HookEvent, McpServer, Rule } from "../core/types.js";
+import { marketplacePluginOps } from "./marketplace.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
 const SETTINGS = ".claude/settings.local.json";
@@ -48,51 +49,6 @@ function serverConfig(server: McpServer): Record<string, unknown> {
     ...(server.args && { args: server.args }),
     ...(server.env && { env: server.env }),
   };
-}
-
-function marketplaceSource(source: string): Record<string, string> | undefined {
-  if (/^[\w.-]+\/[\w.-]+$/.test(source)) return { source: "github", repo: source };
-  if (/^(https?:\/\/|git@)/.test(source)) return { source: "git", url: source };
-  return undefined;
-}
-
-function pluginOps(plugin: PluginRef, approval: string, warnings: string[]): Operation[] {
-  if (!plugin.marketplace) {
-    warnings.push(
-      `Plugin "${plugin.name}" (${plugin.layer}) has no marketplace; Claude Code needs one, skipped`,
-    );
-    return [];
-  }
-  const ops: Operation[] = [
-    {
-      kind: "merge-json",
-      path: SETTINGS,
-      key: ["enabledPlugins", `${plugin.name}@${plugin.marketplace}`],
-      value: true,
-      approval,
-    },
-  ];
-  if (plugin.source) {
-    const source = marketplaceSource(plugin.source);
-    if (source) {
-      ops.push({
-        kind: "merge-json",
-        path: SETTINGS,
-        key: ["extraKnownMarketplaces", plugin.marketplace],
-        value: { source },
-        approval,
-      });
-    } else {
-      warnings.push(
-        `Plugin "${plugin.name}": source "${plugin.source}" is neither owner/repo nor a git URL; marketplace not added`,
-      );
-    }
-  } else if (plugin.marketplace !== OFFICIAL_MARKETPLACE) {
-    warnings.push(
-      `Plugin "${plugin.name}": add the "${plugin.marketplace}" marketplace yourself or give it a source`,
-    );
-  }
-  return ops;
 }
 
 function plan(ctx: AdapterContext) {
@@ -171,7 +127,14 @@ function plan(ctx: AdapterContext) {
     for (const plugin of content.plugins) {
       if (plugin.agent !== "claude-code") continue;
       operations.push(
-        ...pluginOps(plugin, approvalId("plugin", plugin.layer, plugin.name), warnings),
+        ...marketplacePluginOps(
+          SETTINGS,
+          "Claude Code",
+          plugin,
+          approvalId("plugin", plugin.layer, plugin.name),
+          warnings,
+          OFFICIAL_MARKETPLACE,
+        ),
       );
     }
   }

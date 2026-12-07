@@ -94,7 +94,7 @@ describe("install", () => {
     const result = await exec(root, ["install"], ["", "frontend", "y"]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(
-      "Agent (claude-code, codex, opencode, hermes, cursor) [claude-code]",
+      "Agent (claude-code, codex, opencode, hermes, cursor, copilot) [claude-code]",
     );
     expect(result.stdout).toContain("Which parts do you work on? (frontend, all");
     expect(existsSync(join(root, ".claude/rules/agents-setup/frontend__react.md"))).toBe(true);

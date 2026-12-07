@@ -1,4 +1,4 @@
-export type AgentId = "claude-code" | "codex" | "opencode" | "hermes" | "cursor";
+export type AgentId = "claude-code" | "codex" | "opencode" | "hermes" | "cursor" | "copilot";
 
 export const AGENT_IDS: readonly AgentId[] = [
   "claude-code",
@@ -6,6 +6,7 @@ export const AGENT_IDS: readonly AgentId[] = [
   "opencode",
   "hermes",
   "cursor",
+  "copilot",
 ];
 
 export interface Diagnostic {
