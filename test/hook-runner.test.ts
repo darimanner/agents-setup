@@ -178,6 +178,47 @@ describe("hook runner", () => {
     expect(read(join(root, ".env"), tmpdir()).stdout).toContain('"block"');
   });
 
+  it("answers Cursor's beforeReadFile with a decision either way", () => {
+    const runner = hookRunnerPath("cursor");
+    const root = setup({}, runner);
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const read = (rel: string) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+        cwd: root,
+        input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, rel) }),
+        encoding: "utf8",
+      });
+    const denied = read("api/.env");
+    expect(denied.status).toBe(0);
+    expect(JSON.parse(denied.stdout)).toEqual({
+      permission: "deny",
+      user_message: "agents-setup: api/.env is a secret file; ask the user to add an exception",
+    });
+    expect(JSON.parse(read("api/.env.example").stdout)).toEqual({ permission: "allow" });
+    expect(JSON.parse(read("../outside/.env").stdout)).toEqual({ permission: "allow" });
+  });
+
+  it("formats the file Cursor edited", () => {
+    const root = setup({ "a.py": "" }, hookRunnerPath("cursor"));
+    const spec: HookSpec = {
+      event: "after-edit",
+      layer: ".",
+      match: "*.py",
+      command: "echo {file} > out.txt",
+    };
+    spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      cwd: root,
+      input: JSON.stringify({ hook_event_name: "afterFileEdit", file_path: join(root, "a.py") }),
+      encoding: "utf8",
+    });
+    expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("a.py\n");
+  });
+
   it("reads Hermes edit tools: a path or a patch", () => {
     const root = setup({ "a.md": "", "b.md": "" }, hookRunnerPath("hermes"));
     const spec: HookSpec = {

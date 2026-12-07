@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { cursor } from "../src/adapters/cursor.js";
 import type { Operation } from "../src/core/plan.js";
-import { planWith } from "./helpers.js";
+import { makeRepo, planWith, writeFiles } from "./helpers.js";
 
 const HOOKS = ".cursor/hooks.json";
 const MCP = ".cursor/mcp.json";
 const isRead = (op: Operation) =>
   op.path === HOOKS && op.kind === "merge-json-item" && op.key[1] === "beforeReadFile";
 
-/** The plan without the built-in secret-file hook, which every plan has. */
+/** The plan without the secret-file hook, hooks.json's version and the runner: every plan has them. */
 const planFor = (files: Record<string, string>) => {
   const plan = planWith(cursor, files);
-  return { ...plan, operations: plan.operations.filter((op) => !isRead(op)) };
+  const base = (op: Operation) =>
+    isRead(op) ||
+    (op.kind === "merge-json" && op.key[0] === "version") ||
+    op.path === ".agents/.state/bin/hook-cursor.mjs";
+  return { ...plan, operations: plan.operations.filter((op) => !base(op)) };
 };
 const content = (ops: Operation[], path: string) => {
   const op = ops.find((o) => o.path === path);
@@ -83,6 +87,32 @@ describe("cursor adapter", () => {
     ]);
   });
 
+  it("maps hooks to Cursor events through its runner", () => {
+    const { operations, approvals } = planFor({
+      ".agents/hooks.yaml":
+        "hooks:\n  fmt: { event: after-edit, match: '**/*.py', command: 'ruff format {file}' }\n  guard: { event: before-tool, match: Shell, command: ./guard.sh }\n  hello: { event: session-start, command: echo hi }\n  bye: { event: stop, command: echo bye }\n",
+    });
+    const hooks = operations.filter((op) => op.path === HOOKS && op.kind === "merge-json-item");
+    expect(hooks.map((op) => op.kind === "merge-json-item" && [op.key[1], op.id])).toEqual([
+      ["afterFileEdit", ".:fmt"],
+      ["preToolUse", ".:guard"],
+      ["sessionStart", ".:hello"],
+      ["stop", ".:bye"],
+    ]);
+    const guard = hooks[1];
+    expect(guard?.kind === "merge-json-item" && guard.value).toMatchObject({
+      matcher: "Shell",
+      timeout: 60,
+      command: expect.stringContaining(".agents/.state/bin/hook-cursor.mjs"),
+    });
+    expect(approvals.map((a) => a.id)).toEqual([
+      "hook:.:fmt",
+      "hook:.:guard",
+      "hook:.:hello",
+      "hook:.:bye",
+    ]);
+  });
+
   it("leaves skills to Cursor", () => {
     const { operations, warnings } = planFor({
       ".agents/skills/review/SKILL.md": "---\nname: review\ndescription: x\n---\n",
@@ -90,5 +120,63 @@ describe("cursor adapter", () => {
     });
     expect(operations).toEqual([]);
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("cursor secret files and auto-sync", () => {
+  it("denies secret reads with a beforeReadFile hook, without approval", () => {
+    const { operations, readProtection, readProtectionFile } = planWith(cursor, {});
+    const read = operations.filter(isRead);
+    expect(read).toHaveLength(1);
+    expect(read[0]).toMatchObject({ id: "agents-setup:secrets" });
+    expect(read[0] && "approval" in read[0]).toBe(false);
+    const value =
+      read[0]?.kind === "merge-json-item" ? (read[0].value as { command: string }) : undefined;
+    expect(value?.command).toContain('"event":"deny-read"');
+    expect(value?.command).toContain("**/.env");
+    expect(readProtection).toBe("partial");
+    expect(readProtectionFile).toBe(HOOKS);
+    expect(operations).toContainEqual(
+      expect.objectContaining({ kind: "write", path: ".agents/.state/bin/hook-cursor.mjs" }),
+    );
+  });
+
+  it("writes version 1 into a hooks file it creates, never into the user's", () => {
+    const version = (ops: Operation[]) =>
+      ops.filter((op) => op.kind === "merge-json" && op.path === HOOKS && op.key[0] === "version");
+    expect(version(planWith(cursor, {}).operations)).toEqual([
+      { kind: "merge-json", path: HOOKS, key: ["version"], value: 1 },
+    ]);
+    const root = makeRepo({ [HOOKS]: '{ "version": 1, "hooks": {} }\n' });
+    expect(version(planWith(cursor, {}, root).operations)).toEqual([]);
+    // Its own key stays planned on the next sync, or apply would remove it.
+    writeFiles(root, {
+      ".agents/.state/cursor.json": JSON.stringify({
+        version: 1,
+        agent: "cursor",
+        scopes: ["."],
+        contentHash: "x",
+        files: {},
+        symlinks: {},
+        merged: { [HOOKS]: { created: true, keys: { '["version"]': "h" }, items: {} } },
+        approved: {},
+      }),
+    });
+    expect(version(planWith(cursor, {}, root).operations)).toHaveLength(1);
+  });
+
+  it("checks for layer changes when a session starts", () => {
+    const root = makeRepo({});
+    const { operations } = planWith(cursor, {}, root, { autoSync: { cli: "/x/main.js" } });
+    expect(operations).toContainEqual({
+      kind: "merge-json-item",
+      path: HOOKS,
+      key: ["hooks", "sessionStart"],
+      id: "agents-setup:auto-sync",
+      value: {
+        command: expect.stringContaining(".agents/.state/bin/autosync-cursor.sh"),
+        timeout: 60,
+      },
+    });
   });
 });

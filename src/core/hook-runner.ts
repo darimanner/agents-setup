@@ -60,14 +60,22 @@ const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).sp
 
 // Hermes reads a block decision from stdout; the exit code stays 0. Decided by the file, not
 // the session folder, so a session started elsewhere cannot read this repo's secrets either.
+// Cursor's beforeReadFile passes file_path and blocks the read on output that is not a decision.
 if (spec.event === "deny-read") {
-  if (typeof tool.path !== "string") process.exit(0);
-  const rel = inRepo(tool.path);
-  const hit = (globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
-  if (!outside(rel) && hit(spec.deny) && !hit(spec.allow)) {
-    const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
-    process.stdout.write(JSON.stringify({ action: "block", message }));
+  const cursor = data && data.hook_event_name === "beforeReadFile";
+  const path = cursor ? data.file_path : tool.path;
+  let message;
+  if (typeof path === "string") {
+    const rel = inRepo(path);
+    const hit = (globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
+    if (!outside(rel) && hit(spec.deny) && !hit(spec.allow)) {
+      message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+    }
   }
+  if (cursor) {
+    const decision = message ? { permission: "deny", user_message: message } : { permission: "allow" };
+    process.stdout.write(JSON.stringify(decision));
+  } else if (message) process.stdout.write(JSON.stringify({ action: "block", message }));
   process.exit(0);
 }
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
@@ -75,8 +83,9 @@ if (outside(relative(real(root), real(cwd)))) process.exit(0);
 if (spec.event !== "after-edit") process.exit(run(spec.command));
 if (!data) process.exit(0);
 
-// Edited files: file_path (Claude Code), path (Hermes), or the patch text (Codex, Hermes).
-const one = typeof tool.file_path === "string" ? tool.file_path : tool.path;
+// Edited files: file_path (Claude Code; top level for Cursor), path (Hermes), or the patch
+// text (Codex, Hermes).
+const one = [tool.file_path, tool.path, data.file_path].find((p) => typeof p === "string");
 const patch = typeof tool.command === "string" ? tool.command : tool.patch;
 let paths = [];
 if (typeof one === "string") paths = [one];

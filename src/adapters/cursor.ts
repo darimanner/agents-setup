@@ -1,11 +1,40 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
+import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
+import { ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
-import type { McpServer, Rule } from "../core/types.js";
+import { readState } from "../core/state.js";
+import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
 const MCP = ".cursor/mcp.json";
+const HOOKS = ".cursor/hooks.json";
 const RULES_DIR = ".cursor/rules/agents-setup";
+
+const EVENTS: Record<HookEvent, string> = {
+  "session-start": "sessionStart",
+  "before-tool": "preToolUse",
+  "after-edit": "afterFileEdit",
+  stop: "stop",
+};
+
+/**
+ * hooks.json needs `"version": 1`. Plan it for a file agents-setup creates and keep planning
+ * it while agents-setup owns it; a user's own key is never claimed (it would be skipped).
+ */
+function plansVersion(root: string): boolean {
+  if (readState(root, "cursor")?.merged[HOOKS]?.keys['["version"]']) return true;
+  const file = join(root, HOOKS);
+  if (!existsSync(file)) return true;
+  try {
+    return !Object.hasOwn(JSON.parse(readFileSync(file, "utf8")), "version");
+  } catch {
+    return false;
+  }
+}
 
 /** Cursor substitutes `${env:VAR}` in mcp.json; `${VAR}` would stay literal. */
 const envRefs = (value: string) => value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, "$${env:$1}");
@@ -78,6 +107,24 @@ function plan(ctx: AdapterContext) {
         );
       }
     }
+    for (const hook of content.hooks) {
+      // Project hooks run from the project root, so "." finds the repo.
+      const command = runnerCommand("cursor", ".", {
+        event: hook.event,
+        layer: hook.layer,
+        ...(hook.match !== undefined && { match: hook.match }),
+        command: hook.command,
+      });
+      const matcher = hook.event === "before-tool" ? hook.match : undefined;
+      operations.push({
+        kind: "merge-json-item",
+        path: HOOKS,
+        key: ["hooks", EVENTS[hook.event]],
+        id: `${hook.layer}:${hook.name}`,
+        value: { command, ...(matcher !== undefined && { matcher }), timeout: 60 },
+        approval: approvalId("hook", hook.layer, hook.name),
+      });
+    }
     for (const plugin of content.plugins) {
       if (plugin.agent !== "cursor") continue;
       warnings.push(
@@ -86,9 +133,41 @@ function plan(ctx: AdapterContext) {
     }
   }
 
+  // Decided at read time, so exceptions need no per-file rules; agents-setup's own code that
+  // only narrows access, so no approval. Terminal and MCP reads stay open: partial.
+  const rules = ruleSet(ctx.contents);
+  const deny = runnerCommand("cursor", ".", { event: "deny-read", layer: ".", ...rules });
+  operations.push({
+    kind: "merge-json-item",
+    path: HOOKS,
+    key: ["hooks", "beforeReadFile"],
+    id: "agents-setup:secrets",
+    value: { command: deny, timeout: 30 },
+  });
+  if (ctx.autoSync) {
+    operations.push(...autosyncFiles("cursor", ctx.root, ctx.autoSync.cli), {
+      kind: "merge-json-item",
+      path: HOOKS,
+      key: ["hooks", "sessionStart"],
+      id: AUTOSYNC_ID,
+      value: { command: autosyncCommand("cursor", "."), timeout: 60 },
+    });
+  }
+  if (plansVersion(ctx.root)) {
+    operations.push({ kind: "merge-json", path: HOOKS, key: ["version"], value: 1 });
+  }
+  operations.push({
+    kind: "write",
+    path: hookRunnerPath("cursor"),
+    content: HOOK_RUNNER,
+    readonly: true,
+  });
+
   return {
     agent: "cursor" as const,
     scopes: ctx.scopes,
+    readProtection: "partial" as const,
+    readProtectionFile: HOOKS,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
