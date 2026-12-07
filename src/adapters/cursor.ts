@@ -112,6 +112,7 @@ function plan(ctx: AdapterContext) {
       const command = runnerCommand("cursor", ".", {
         event: hook.event,
         layer: hook.layer,
+        format: "cursor",
         ...(hook.match !== undefined && { match: hook.match }),
         command: hook.command,
       });
@@ -136,7 +137,12 @@ function plan(ctx: AdapterContext) {
   // Decided at read time, so exceptions need no per-file rules; agents-setup's own code that
   // only narrows access, so no approval. Terminal and MCP reads stay open: partial.
   const rules = ruleSet(ctx.contents);
-  const deny = runnerCommand("cursor", ".", { event: "deny-read", layer: ".", ...rules });
+  const deny = runnerCommand("cursor", ".", {
+    event: "deny-read",
+    layer: ".",
+    format: "cursor",
+    ...rules,
+  });
   operations.push({
     kind: "merge-json-item",
     path: HOOKS,

@@ -103,7 +103,7 @@ describe("cursor adapter", () => {
     expect(guard?.kind === "merge-json-item" && guard.value).toMatchObject({
       matcher: "Shell",
       timeout: 60,
-      command: expect.stringContaining(".agents/.state/bin/hook-cursor.mjs"),
+      command: expect.stringContaining('"format":"cursor"'),
     });
     expect(approvals.map((a) => a.id)).toEqual([
       "hook:.:fmt",
@@ -133,6 +133,8 @@ describe("cursor secret files and auto-sync", () => {
     const value =
       read[0]?.kind === "merge-json-item" ? (read[0].value as { command: string }) : undefined;
     expect(value?.command).toContain('"event":"deny-read"');
+    expect(value?.command).toContain('"format":"cursor"');
+    expect(value?.command).toContain(`printf '%s' '{"permission":"allow"}'; exit 0`);
     expect(value?.command).toContain("**/.env");
     expect(readProtection).toBe("partial");
     expect(readProtectionFile).toBe(HOOKS);

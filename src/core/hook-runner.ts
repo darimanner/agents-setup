@@ -12,6 +12,8 @@ export interface HookSpec {
   /** `deny-read` only: repo-relative globs, as in a `RuleSet`. */
   deny?: string[];
   allow?: string[];
+  /** Cursor reads a decision from every permission hook and blocks on anything else. */
+  format?: "cursor";
 }
 
 /**
@@ -58,29 +60,49 @@ const cwd = data && typeof data.cwd === "string" ? data.cwd : root;
 const tool = (data && data.tool_input) || {};
 const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
 
+// Cursor blocks a permission hook whose output is not a decision; other events ignore it.
+const cursor = spec.format === "cursor";
+const allow = (code) => {
+  if (cursor) process.stdout.write(JSON.stringify({ permission: "allow" }));
+  process.exit(code);
+};
+
 // Hermes reads a block decision from stdout; the exit code stays 0. Decided by the file, not
 // the session folder, so a session started elsewhere cannot read this repo's secrets either.
-// Cursor's beforeReadFile passes file_path and blocks the read on output that is not a decision.
+// Both the path as given and its target count, so a link to a secret outside stays closed.
 if (spec.event === "deny-read") {
-  const cursor = data && data.hook_event_name === "beforeReadFile";
-  const path = cursor ? data.file_path : tool.path;
-  let message;
-  if (typeof path === "string") {
-    const rel = inRepo(path);
-    const hit = (globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
-    if (!outside(rel) && hit(spec.deny) && !hit(spec.allow)) {
-      message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
-    }
-  }
-  if (cursor) {
-    const decision = message ? { permission: "deny", user_message: message } : { permission: "allow" };
-    process.stdout.write(JSON.stringify(decision));
-  } else if (message) process.stdout.write(JSON.stringify({ action: "block", message }));
+  const path = cursor ? data && data.file_path : tool.path;
+  if (typeof path !== "string") allow(0);
+  const given = [relative(root, resolve(cwd, path)), relative(real(root), resolve(real(cwd), path))];
+  const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
+  const rel = [...given.map((p) => p.split(sep).join("/")), inRepo(path)].find(
+    (r) => !outside(r) && hit(r, spec.deny) && !hit(r, spec.allow),
+  );
+  if (rel === undefined) allow(0);
+  const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+  const decision = cursor ? { permission: "deny", user_message: message } : { action: "block", message };
+  process.stdout.write(JSON.stringify(decision));
   process.exit(0);
 }
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
-if (outside(relative(real(root), real(cwd)))) process.exit(0);
-if (spec.event !== "after-edit") process.exit(run(spec.command));
+if (outside(relative(real(root), real(cwd)))) allow(0);
+if (spec.event !== "after-edit") {
+  if (!cursor) process.exit(run(spec.command));
+  // Cursor's preToolUse takes a decision: pass the command's own if it printed one.
+  const result = spawnSync("/bin/sh", ["-c", spec.command], {
+    cwd: root,
+    input,
+    stdio: ["pipe", "pipe", "inherit"],
+    encoding: "utf8",
+  });
+  let decided = false;
+  try {
+    decided = typeof JSON.parse(result.stdout).permission === "string";
+  } catch {}
+  if (decided) process.stdout.write(result.stdout);
+  else process.stdout.write(JSON.stringify({ permission: "allow" }));
+  process.exit(result.status ?? 1);
+}
 if (!data) process.exit(0);
 
 // Edited files: file_path (Claude Code; top level for Cursor), path (Hermes), or the patch
@@ -122,7 +144,8 @@ export function shellQuote(s: string): string {
  * blocks every tool call. `projectDir` is the agent's launch folder, as a shell expression.
  */
 export function runnerCommand(agent: AgentId, projectDir: string, spec: HookSpec): string {
-  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && exec node "$f" ${shellQuote(JSON.stringify(spec))}; exit 0`;
+  const fallback = spec.format === "cursor" ? `printf '%s' '{"permission":"allow"}'; ` : "";
+  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
 }
 
 /**

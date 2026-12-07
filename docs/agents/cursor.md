@@ -53,3 +53,9 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
 - A glob in a rule's `paths` that contains a comma breaks, since Cursor splits `globs` at
   commas. The CLI warns.
 - Every file read starts Node for the hook. Not measured on a large repo.
+- Cursor blocks a permission hook whose output is not a decision, so the runner always
+  prints one, and so does the hook command when the runner is missing. A `before-tool`
+  command may print its own `{"permission": ...}`; any other output is replaced with
+  `allow`, and exit code 2 still denies.
+- If Cursor cannot find `node` on its `PATH` (for example a Node from nvm and Cursor
+  started from the Dock), the hooks fail and Cursor lets the reads through.
