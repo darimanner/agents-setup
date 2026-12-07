@@ -94,7 +94,7 @@ describe("install", () => {
     const result = await exec(root, ["install"], ["", "frontend", "y"]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(
-      "Agent (claude-code, codex, opencode, hermes, cursor) [claude-code]",
+      "Agent (claude-code, codex, opencode, hermes, cursor, copilot) [claude-code]",
     );
     expect(result.stdout).toContain("Which parts do you work on? (frontend, all");
     expect(existsSync(join(root, ".claude/rules/agents-setup/frontend__react.md"))).toBe(true);
@@ -559,5 +559,47 @@ describe("cursor", () => {
     expect(install.stdout).toContain(
       "warning: .cursor/hooks.json was skipped, so secret files are not denied",
     );
+  });
+});
+
+describe("copilot", () => {
+  const SETTINGS = ".github/copilot/settings.local.json";
+  const HOOKS = ".github/hooks/agents-setup.json";
+
+  it("writes .github files, keeps them out of git and removes them on uninstall", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "frontend/.agents/skills/ui/SKILL.md": "---\nname: ui\ndescription: x\n---\n",
+    });
+    const install = await exec(root, ["install", "--agent", "copilot", "--scope", "all", "--yes"]);
+    expect(install.code).toBe(0);
+    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(json(root, HOOKS).version).toBe(1);
+    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.SessionStart).toHaveLength(1);
+    expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
+    expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
+    expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
+    expect(
+      existsSync(join(root, ".github/instructions/agents-setup/frontend__react.instructions.md")),
+    ).toBe(true);
+    const status = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(status).not.toContain(".github");
+
+    await exec(root, ["uninstall", "--agent", "copilot"]);
+    expect(existsSync(join(root, ".github"))).toBe(false);
+  });
+
+  it("keeps its hooks out of the team's committed Copilot files", async () => {
+    const team = '{ "version": 1, "hooks": { "PreToolUse": [] } }\n';
+    const root = makeRepo({ ...REPO, [SETTINGS]: "{}\n", ".github/hooks/team.json": team });
+    execFileSync("git", ["add", SETTINGS, ".github/hooks/team.json"], { cwd: root });
+    const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
+    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
   });
 });

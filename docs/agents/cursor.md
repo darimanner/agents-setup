@@ -58,4 +58,4 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
   command may print its own `{"permission": ...}`; any other output is replaced with
   `allow`, and exit code 2 still denies.
 - If Cursor cannot find `node` on its `PATH` (for example a Node from nvm and Cursor
-  started from the Dock), the hooks fail and Cursor lets the reads through.
+  started from the Dock), the hooks answer `allow` and secret files stay readable.

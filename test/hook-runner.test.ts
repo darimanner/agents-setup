@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, symlinkSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -240,6 +240,81 @@ describe("hook runner", () => {
     });
     const own: HookSpec = { ...tool, command: `echo '{"permission":"deny"}'` };
     expect(JSON.parse(cursor(root, own, '{"tool_name":"Shell"}'))).toEqual({ permission: "deny" });
+  });
+
+  it("denies Copilot reads of secret files with exit 2 and a reason", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      format: "copilot",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const read = (path: string) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+        cwd: root,
+        input: JSON.stringify({
+          hook_event_name: "PreToolUse",
+          cwd: root,
+          tool_name: "Read",
+          tool_input: { path },
+        }),
+        encoding: "utf8",
+      });
+    const denied = read("api/.env");
+    expect(denied.status).toBe(2);
+    expect(JSON.parse(denied.stdout)).toEqual({
+      permissionDecision: "deny",
+      permissionDecisionReason:
+        "agents-setup: api/.env is a secret file; ask the user to add an exception",
+    });
+    expect(denied.stderr).toContain("api/.env is a secret file");
+    const open = read("api/.env.example");
+    expect([open.status, open.stdout]).toEqual([0, ""]);
+    // Without the runner nothing is printed and the read goes through.
+    const bare = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+      cwd: makeRepo({}),
+      input: "{}",
+      encoding: "utf8",
+    });
+    expect([bare.status, bare.stdout]).toEqual([0, ""]);
+  });
+
+  it("lets only exit 2 of a Copilot before-tool hook deny, as in the other agents", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const status = (command: string) =>
+      spawnSync(
+        "/bin/sh",
+        [
+          "-c",
+          runnerCommand("copilot", ".", {
+            event: "before-tool",
+            layer: ".",
+            format: "copilot",
+            command,
+          }),
+        ],
+        { cwd: root, input: "{}", encoding: "utf8" },
+      ).status;
+    expect([status("exit 1"), status("exit 2"), status("true")]).toEqual([0, 2, 0]);
+  });
+
+  it("lets the action through when node is not on PATH", () => {
+    const root = setup({}, hookRunnerPath("cursor"));
+    const bin = mkdtempSync(join(tmpdir(), "bin-"));
+    symlinkSync(
+      execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(),
+      join(bin, "git"),
+    );
+    const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      cwd: root,
+      input: JSON.stringify({ file_path: join(root, ".env") }),
+      env: { PATH: bin },
+      encoding: "utf8",
+    });
+    expect([result.status, result.stdout]).toEqual([0, '{"permission":"allow"}']);
   });
 
   it("formats the file Cursor edited", () => {

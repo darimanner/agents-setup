@@ -12,8 +12,11 @@ export interface HookSpec {
   /** `deny-read` only: repo-relative globs, as in a `RuleSet`. */
   deny?: string[];
   allow?: string[];
-  /** Cursor reads a decision from every permission hook and blocks on anything else. */
-  format?: "cursor";
+  /**
+   * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
+   * denies on exit 2. Unset: Claude Code, Codex and Hermes shapes.
+   */
+  format?: "cursor" | "copilot";
 }
 
 /**
@@ -71,7 +74,7 @@ const allow = (code) => {
 // the session folder, so a session started elsewhere cannot read this repo's secrets either.
 // Both the path as given and its target count, so a link to a secret outside stays closed.
 if (spec.event === "deny-read") {
-  const path = cursor ? data && data.file_path : tool.path;
+  const path = cursor ? data && data.file_path : (tool.path ?? tool.file_path);
   if (typeof path !== "string") allow(0);
   const given = [relative(root, resolve(cwd, path)), relative(real(root), resolve(real(cwd), path))];
   const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
@@ -80,6 +83,13 @@ if (spec.event === "deny-read") {
   );
   if (rel === undefined) allow(0);
   const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+  if (spec.format === "copilot") {
+    // Exit 2 denies whatever the output says; the JSON carries the reason to the agent.
+    const reason = { permissionDecision: "deny", permissionDecisionReason: message };
+    process.stdout.write(JSON.stringify(reason));
+    process.stderr.write(message + "\n");
+    process.exit(2);
+  }
   const decision = cursor ? { permission: "deny", user_message: message } : { action: "block", message };
   process.stdout.write(JSON.stringify(decision));
   process.exit(0);
@@ -87,7 +97,11 @@ if (spec.event === "deny-read") {
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
 if (outside(relative(real(root), real(cwd)))) allow(0);
 if (spec.event !== "after-edit") {
-  if (!cursor) process.exit(run(spec.command));
+  if (!cursor) {
+    const code = run(spec.command);
+    // Copilot's preToolUse denies on any failure; only exit 2 blocks in the neutral format.
+    process.exit(spec.format === "copilot" && code !== 2 ? 0 : code);
+  }
   // Cursor's preToolUse takes a decision: pass the command's own if it printed one.
   const result = spawnSync("/bin/sh", ["-c", spec.command], {
     cwd: root,
@@ -145,7 +159,9 @@ export function shellQuote(s: string): string {
  */
 export function runnerCommand(agent: AgentId, projectDir: string, spec: HookSpec): string {
   const fallback = spec.format === "cursor" ? `printf '%s' '{"permission":"allow"}'; ` : "";
-  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
+  // Without node the hook lets the action through, as without the runner; Copilot would
+  // otherwise deny every tool call on the shell's exit 127.
+  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && command -v node >/dev/null && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
 }
 
 /**
