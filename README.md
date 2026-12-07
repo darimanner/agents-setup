@@ -4,7 +4,7 @@ One agent-neutral config for every coding agent. Share rules, skills, MCP server
 and plugins with your team through one folder in the repo, scoped to the parts of the
 codebase they belong to.
 
-> **Status:** version 1. Claude Code, Codex, OpenCode and Hermes Agent work today,
+> **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent and Cursor work today,
 > with the CLI or in agent mode; `init` starts a project from a template. See
 > [Status](#status).
 
@@ -118,7 +118,7 @@ source. agents-setup makes different choices:
 | Codex          | [supported](docs/agents/codex.md)       |
 | OpenCode       | [supported](docs/agents/opencode.md)    |
 | Hermes Agent   | [supported](docs/agents/hermes.md)      |
-| Cursor         | planned for 1.1                         |
+| Cursor         | [supported](docs/agents/cursor.md)      |
 | GitHub Copilot | planned for 1.1                         |
 | Antigravity    | planned for 1.3                         |
 | Kimi           | planned for 1.3                         |
@@ -129,8 +129,8 @@ source. agents-setup makes different choices:
 - Version 1: the layer format and commands are stable. A change that older releases cannot
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
-  `validate`, `skill install` and `template create`, for Claude Code, Codex, OpenCode and
-  Hermes Agent.
+  `validate`, `skill install` and `template create`, for Claude Code, Codex, OpenCode,
+  Hermes Agent and Cursor.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

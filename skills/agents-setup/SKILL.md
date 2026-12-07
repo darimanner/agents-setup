@@ -32,6 +32,7 @@ nothing is interactive, so pass every choice as a flag.
 | Codex        | `codex`                                         |
 | OpenCode     | `opencode`                                      |
 | Hermes Agent | `hermes`                                        |
+| Cursor       | `cursor`                                        |
 | another one  | no adapter yet, see "Agents without an adapter" |
 
 ## Set up the project

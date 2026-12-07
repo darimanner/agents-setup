@@ -550,4 +550,14 @@ describe("cursor", () => {
     await exec(root, ["uninstall", "--agent", "cursor"]);
     expect(json(root, ".cursor/hooks.json")).toEqual(JSON.parse(mine));
   });
+
+  it("leaves a committed hooks.json alone and says secret files are not denied", async () => {
+    const root = makeRepo({ ...REPO, ".cursor/hooks.json": '{ "version": 1, "hooks": {} }\n' });
+    execFileSync("git", ["add", ".cursor/hooks.json"], { cwd: root });
+    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: .cursor/hooks.json was skipped, so secret files are not denied",
+    );
+  });
 });
