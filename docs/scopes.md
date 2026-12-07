@@ -44,6 +44,15 @@ there.
 Skill and MCP server names must be unique across the selected layers, unless two layers
 define exactly the same thing. `agents-setup validate` reports conflicts.
 
-## Switching scopes
+## Adding and switching scopes
 
-Run `install` again with other scopes. Items from layers you no longer use are removed.
+- Add a part to the scopes an agent already has:
+  `agents-setup install --agent claude-code --scope backend --add`.
+- Switch: run `install` again with other scopes and without `--add`. The new scopes replace
+  the old ones, and items from layers you no longer use are removed. To drop one scope,
+  install the ones you keep.
+- In a terminal, `install` asks which parts you work on. Enter keeps the installed scopes,
+  and `.` selects the root only.
+- A layer deleted since the install is dropped, with a note, as `sync` does.
+- `install` and `sync` keep the layers that were installed. A layer created later, even
+  under an installed scope, is not picked up on its own: add it with `--add`.

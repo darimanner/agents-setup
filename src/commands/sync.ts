@@ -1,3 +1,4 @@
+import { isWithin } from "../core/layers.js";
 import type { AgentId } from "../core/types.js";
 import type { Io } from "../io.js";
 import {
@@ -36,15 +37,20 @@ export function targetAgents(repo: Repo, named: string[] | undefined): AgentId[]
   return (named?.length ? named : installedAgents(repo.root)) as AgentId[];
 }
 
-/** Recorded scopes that still exist; a deleted layer is dropped with a note. */
+/**
+ * Recorded scopes that still exist, as scopes to resolve again; a deleted layer is dropped
+ * with a note. State keeps resolved layers, ancestors included, and resolving an ancestor
+ * would bring its other children, so only the deepest recorded layers are returned.
+ */
 export function recordedScopes(repo: Repo, agent: AgentId, io: Io, quiet: boolean): string[] {
   const state = loadState(repo.root, agent);
   if (!state) throw new CommandError(`${agent} is not installed. Run agents-setup install.`);
-  return state.scopes.filter((scope) => {
+  const kept = state.scopes.filter((scope) => {
     const exists = repo.layers.includes(scope);
     if (!exists && !quiet) io.stdout(`${agent}: layer ${scope} no longer exists, dropped\n`);
     return exists;
   });
+  return kept.filter((scope) => !kept.some((other) => other !== scope && isWithin(other, scope)));
 }
 
 export async function syncCommand(values: SyncValues, cwd: string, io: Io): Promise<number> {

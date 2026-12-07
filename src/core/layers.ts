@@ -29,7 +29,7 @@ export function discoverLayers(files: string[]): string[] {
   return [...layers].sort(compareLayers);
 }
 
-function isWithin(layer: string, scope: string): boolean {
+export function isWithin(layer: string, scope: string): boolean {
   return layer === scope || layer.startsWith(`${scope}/`);
 }
 
