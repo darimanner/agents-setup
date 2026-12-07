@@ -97,7 +97,11 @@ if (spec.event === "deny-read") {
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
 if (outside(relative(real(root), real(cwd)))) allow(0);
 if (spec.event !== "after-edit") {
-  if (!cursor) process.exit(run(spec.command));
+  if (!cursor) {
+    const code = run(spec.command);
+    // Copilot's preToolUse denies on any failure; only exit 2 blocks in the neutral format.
+    process.exit(spec.format === "copilot" && code !== 2 ? 0 : code);
+  }
   // Cursor's preToolUse takes a decision: pass the command's own if it printed one.
   const result = spawnSync("/bin/sh", ["-c", spec.command], {
     cwd: root,
@@ -155,7 +159,9 @@ export function shellQuote(s: string): string {
  */
 export function runnerCommand(agent: AgentId, projectDir: string, spec: HookSpec): string {
   const fallback = spec.format === "cursor" ? `printf '%s' '{"permission":"allow"}'; ` : "";
-  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
+  // Without node the hook lets the action through, as without the runner; Copilot would
+  // otherwise deny every tool call on the shell's exit 127.
+  return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && command -v node >/dev/null && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
 }
 
 /**

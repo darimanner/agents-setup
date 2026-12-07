@@ -564,6 +564,7 @@ describe("cursor", () => {
 
 describe("copilot", () => {
   const SETTINGS = ".github/copilot/settings.local.json";
+  const HOOKS = ".github/hooks/agents-setup.json";
 
   it("writes .github files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo({
@@ -573,8 +574,10 @@ describe("copilot", () => {
     const install = await exec(root, ["install", "--agent", "copilot", "--scope", "all", "--yes"]);
     expect(install.code).toBe(0);
     expect(install.stdout).toContain("  secret files: partial\n");
-    expect(json(root, SETTINGS).hooks.PreToolUse).toHaveLength(1);
-    expect(json(root, SETTINGS).hooks.SessionStart).toHaveLength(1);
+    expect(json(root, HOOKS).version).toBe(1);
+    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.SessionStart).toHaveLength(1);
+    expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
     expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
     expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
     expect(
@@ -590,10 +593,13 @@ describe("copilot", () => {
     expect(existsSync(join(root, ".github"))).toBe(false);
   });
 
-  it("leaves committed local settings alone and says secret files are not denied", async () => {
-    const root = makeRepo({ ...REPO, [SETTINGS]: "{}\n" });
-    execFileSync("git", ["add", SETTINGS], { cwd: root });
+  it("keeps its hooks out of the team's committed Copilot files", async () => {
+    const team = '{ "version": 1, "hooks": { "PreToolUse": [] } }\n';
+    const root = makeRepo({ ...REPO, [SETTINGS]: "{}\n", ".github/hooks/team.json": team });
+    execFileSync("git", ["add", SETTINGS, ".github/hooks/team.json"], { cwd: root });
     const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
-    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
   });
 });

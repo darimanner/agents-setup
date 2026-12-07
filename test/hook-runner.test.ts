@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, symlinkSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -279,6 +279,42 @@ describe("hook runner", () => {
       encoding: "utf8",
     });
     expect([bare.status, bare.stdout]).toEqual([0, ""]);
+  });
+
+  it("lets only exit 2 of a Copilot before-tool hook deny, as in the other agents", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const status = (command: string) =>
+      spawnSync(
+        "/bin/sh",
+        [
+          "-c",
+          runnerCommand("copilot", ".", {
+            event: "before-tool",
+            layer: ".",
+            format: "copilot",
+            command,
+          }),
+        ],
+        { cwd: root, input: "{}", encoding: "utf8" },
+      ).status;
+    expect([status("exit 1"), status("exit 2"), status("true")]).toEqual([0, 2, 0]);
+  });
+
+  it("lets the action through when node is not on PATH", () => {
+    const root = setup({}, hookRunnerPath("cursor"));
+    const bin = mkdtempSync(join(tmpdir(), "bin-"));
+    symlinkSync(
+      execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(),
+      join(bin, "git"),
+    );
+    const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      cwd: root,
+      input: JSON.stringify({ file_path: join(root, ".env") }),
+      env: { PATH: bin },
+      encoding: "utf8",
+    });
+    expect([result.status, result.stdout]).toEqual([0, '{"permission":"allow"}']);
   });
 
   it("formats the file Cursor edited", () => {

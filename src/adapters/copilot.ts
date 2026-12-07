@@ -10,6 +10,9 @@ import type { Adapter, AdapterContext } from "./types.js";
 
 const NAME = "GitHub Copilot";
 const SETTINGS = ".github/copilot/settings.local.json";
+// A hook file of our own: hook files add to every other source, and a bad item in one
+// drops only that item, while the settings `hooks` map may override and is strict.
+const HOOKS = ".github/hooks/agents-setup.json";
 // The root .mcp.json belongs to the Claude Code adapter; Copilot reads both files.
 const MCP = ".github/mcp.json";
 const RULES_DIR = ".github/instructions/agents-setup";
@@ -22,10 +25,12 @@ const EVENTS: Record<HookEvent, string> = {
   stop: "Stop",
 };
 
-/** One inline hook entry; an invalid one would reject every hook in the file. */
-const entry = (command: string, timeoutSec: number, matcher?: string) => ({
+// Claude names match where Copilot applies Claude semantics, runtime names under its regex.
+const EDIT_TOOLS = "Write|Edit|create|edit|apply_patch";
+
+const entry = (bash: string, timeoutSec: number, matcher?: string) => ({
   type: "command",
-  command,
+  bash,
   ...(matcher !== undefined && { matcher }),
   timeoutSec,
 });
@@ -64,6 +69,7 @@ function plan(ctx: AdapterContext) {
   const operations: Operation[] = [];
   const warnings: string[] = [];
   const servers = new Set<string>();
+  const skills = new Set<string>();
 
   for (const content of ctx.contents) {
     for (const rule of content.rules) {
@@ -75,7 +81,10 @@ function plan(ctx: AdapterContext) {
       });
     }
     // Copilot reads the root .agents/skills itself; nested ones only through a link.
+    // validate allows the same skill in two layers only when identical: link it once.
     for (const skill of content.skills) {
+      if (skills.has(skill.name)) continue;
+      skills.add(skill.name);
       if (skill.layer === ".") continue;
       operations.push({
         kind: "symlink",
@@ -107,18 +116,19 @@ function plan(ctx: AdapterContext) {
       const command = runnerCommand("copilot", ".", {
         event: hook.event,
         layer: hook.layer,
+        format: "copilot",
         ...(hook.match !== undefined && { match: hook.match }),
         command: hook.command,
       });
       const matcher =
         hook.event === "after-edit"
-          ? "Write|Edit"
+          ? EDIT_TOOLS
           : hook.event === "before-tool"
             ? hook.match
             : undefined;
       operations.push({
         kind: "merge-json-item",
-        path: SETTINGS,
+        path: HOOKS,
         key: ["hooks", EVENTS[hook.event]],
         id: `${hook.layer}:${hook.name}`,
         value: entry(command, 60, matcher),
@@ -148,9 +158,10 @@ function plan(ctx: AdapterContext) {
     ...ruleSet(ctx.contents),
   });
   operations.push(
+    { kind: "merge-json", path: HOOKS, key: ["version"], value: 1 },
     {
       kind: "merge-json-item",
-      path: SETTINGS,
+      path: HOOKS,
       key: ["hooks", "PreToolUse"],
       id: "agents-setup:secrets",
       value: entry(deny, 30, "Read"),
@@ -160,7 +171,7 @@ function plan(ctx: AdapterContext) {
   if (ctx.autoSync) {
     operations.push(...autosyncFiles("copilot", ctx.root, ctx.autoSync.cli), {
       kind: "merge-json-item",
-      path: SETTINGS,
+      path: HOOKS,
       key: ["hooks", "SessionStart"],
       id: AUTOSYNC_ID,
       value: entry(autosyncCommand("copilot", "."), 60),
@@ -171,7 +182,7 @@ function plan(ctx: AdapterContext) {
     agent: "copilot" as const,
     scopes: ctx.scopes,
     readProtection: "partial" as const,
-    readProtectionFile: SETTINGS,
+    readProtectionFile: HOOKS,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
