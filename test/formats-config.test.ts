@@ -175,11 +175,11 @@ describe("plugins.yaml", () => {
     const { plugins, diagnostics } = parsePlugins(
       ".",
       PLUGINS_FILE,
-      "plugins:\n  cursor:\n    - name: x\n",
+      "plugins:\n  windsurf:\n    - name: x\n",
     );
     expect(plugins).toHaveLength(1);
     expect(diagnostics).toEqual([
-      expect.objectContaining({ level: "warning", message: expect.stringContaining("cursor") }),
+      expect.objectContaining({ level: "warning", message: expect.stringContaining("windsurf") }),
     ]);
   });
 
