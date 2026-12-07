@@ -28,7 +28,7 @@ Commands:
   add <source>   Bring a template's items into one layer of this project
                  --into <layer>  --dry-run
   install        Set up an agent from this repo's layers
-                 --agent <id>  --scope <path|all>  --yes  --dry-run  --force  --no-auto-sync  --allow-global
+                 --agent <id>  --scope <path|all>  --add  --yes  --dry-run  --force  --no-auto-sync  --allow-global
   sync           Apply changes from the repo to installed agents
                  --check  --quiet  --yes  --dry-run  --force  --agent <id>
   approve        Approve hooks, MCP servers and plugins waiting for approval

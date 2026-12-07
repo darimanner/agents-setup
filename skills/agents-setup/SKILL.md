@@ -42,7 +42,8 @@ nothing is interactive, so pass every choice as a flag.
    said so. A scope brings the root, the layers above it and every layer under it; `all`
    brings everything; no scope installs the root only.
 3. Run `npx -y agents-setup install --agent <id> --scope <path>`, with one `--scope` per
-   part. Add `--yes` only if the user told you to approve everything.
+   part. The scopes replace the installed ones; to add a part to an agent that is already
+   installed, add `--add`. Add `--yes` only if the user told you to approve everything.
 4. Report the result in plain words: what was written, the warnings, and what waits for
    approval.
 5. Items waiting for approval are hook commands, MCP servers and plugins: they run code or

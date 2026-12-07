@@ -7,6 +7,8 @@ import {
   confirm,
   describeItem,
   execute,
+  installedAgents,
+  loadState,
   openRepo,
   pendingItems,
   prepare,
@@ -22,6 +24,7 @@ export const installOptions = {
   force: { type: "boolean" },
   "no-auto-sync": { type: "boolean" },
   "allow-global": { type: "boolean" },
+  add: { type: "boolean" },
 } as const;
 
 export interface InstallValues {
@@ -32,6 +35,7 @@ export interface InstallValues {
   force?: boolean;
   "no-auto-sync"?: boolean;
   "allow-global"?: boolean;
+  add?: boolean;
 }
 
 function splitList(answer: string): string[] {
@@ -51,28 +55,35 @@ export async function chooseAgents(io: Io, given: string[] | undefined): Promise
   return answer.trim() ? splitList(answer) : [supported[0] as string];
 }
 
+/** The scopes asked for; undefined when Enter at the prompt keeps the installed ones. */
 async function chooseScopes(
   io: Io,
   given: string[] | undefined,
   layers: string[],
-): Promise<string[]> {
+): Promise<string[] | undefined> {
   if (given?.length) return given;
   const nested = layers.filter((l) => l !== ".");
   if (!io.prompt || nested.length === 0) return [];
   const answer = await io.prompt(
-    `Which parts do you work on? (${nested.join(", ")}, all; Enter for the root only): `,
+    `Which parts do you work on? (${nested.join(", ")}, all, . for the root only; Enter keeps the installed ones): `,
   );
-  return splitList(answer);
+  return answer.trim() ? splitList(answer) : undefined;
 }
 
 export async function installCommand(values: InstallValues, cwd: string, io: Io): Promise<number> {
   const repo = openRepo(cwd);
   const agents = await chooseAgents(io, values.agent);
-  const scopes = await chooseScopes(io, values.scope, repo.layers);
+  const chosen = await chooseScopes(io, values.scope, repo.layers);
   const dryRun = values["dry-run"] === true;
   let failed = false;
 
   for (const agent of agents) {
+    // A layer deleted since the install is dropped, as sync does.
+    const state = installedAgents(repo.root).includes(agent as AgentId)
+      ? loadState(repo.root, agent as AgentId)
+      : undefined;
+    const installed = (state?.scopes ?? []).filter((s) => repo.layers.includes(s));
+    const scopes = chosen && !values.add ? chosen : [...installed, ...(chosen ?? [])];
     const choices: Choices = {
       autoSync: values["no-auto-sync"] !== true,
       ...(values["allow-global"] && { allowGlobal: true }),

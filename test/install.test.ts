@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -159,6 +160,50 @@ describe("install", () => {
     const result = await exec(makeRepo(REPO), argv);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(message);
+  });
+});
+
+describe("adding scopes", () => {
+  const SCOPED = { ...REPO, "backend/.agents/rules/api.md": "- REST.\n" };
+  const FRONTEND = ".claude/rules/agents-setup/frontend__react.md";
+  const BACKEND = ".claude/rules/agents-setup/backend__api.md";
+  const install = (root: string, ...args: string[]) =>
+    exec(root, ["install", "--agent", "claude-code", "--yes", ...args]);
+  const scopes = (root: string) => json(root, ".agents/.state/claude-code.json").scopes;
+
+  it("adds a scope to the installed ones with --add", async () => {
+    const root = makeRepo(SCOPED);
+    await install(root, "--scope", "frontend");
+    expect((await install(root, "--scope", "backend", "--add")).code).toBe(0);
+    expect(scopes(root)).toEqual([".", "backend", "frontend"]);
+    expect(existsSync(join(root, FRONTEND))).toBe(true);
+    expect(existsSync(join(root, BACKEND))).toBe(true);
+  });
+
+  it("replaces the installed scopes without --add", async () => {
+    const root = makeRepo(SCOPED);
+    await install(root, "--scope", "frontend");
+    await install(root, "--scope", "backend");
+    expect(existsSync(join(root, FRONTEND))).toBe(false);
+    expect(existsSync(join(root, BACKEND))).toBe(true);
+  });
+
+  it("keeps the installed scopes on Enter at the prompt", async () => {
+    const root = makeRepo(SCOPED);
+    await install(root, "--scope", "frontend");
+    const result = await exec(root, ["install", "--agent", "claude-code"], [""]);
+    expect(result.stdout).toContain("Enter keeps the installed ones");
+    expect(existsSync(join(root, FRONTEND))).toBe(true);
+    await exec(root, ["install", "--agent", "claude-code"], ["."]);
+    expect(existsSync(join(root, FRONTEND))).toBe(false);
+  });
+
+  it("drops a layer that is gone when adding", async () => {
+    const root = makeRepo(SCOPED);
+    await install(root, "--scope", "frontend");
+    rmSync(join(root, "frontend"), { recursive: true });
+    expect((await install(root, "--scope", "backend", "--add")).code).toBe(0);
+    expect(scopes(root)).toEqual([".", "backend"]);
   });
 });
 
