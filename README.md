@@ -1,12 +1,16 @@
 # agents-setup
 
-One agent-neutral config for every coding agent. Share rules, skills, MCP servers, hooks
-and plugins with your team through one folder in the repo, scoped to the parts of the
-codebase they belong to.
+[![npm](https://img.shields.io/npm/v/agents-setup)](https://www.npmjs.com/package/agents-setup)
+[![CI](https://github.com/darimanner/agents-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/darimanner/agents-setup/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/node/v/agents-setup)](package.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**One agent-neutral config for every coding agent.** Share rules, skills, MCP servers,
+hooks and plugins with your team through one folder in the repo, scoped to the parts of
+the codebase they belong to.
 
 > **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent, Cursor and GitHub
-> Copilot work today, with the CLI or in agent mode; `init` starts a project from a
-> template. See [Status](#status).
+> Copilot work today, with the CLI or in agent mode. See [Status](#status).
 
 ## Why
 
@@ -16,6 +20,49 @@ setup, which drift apart, or shares nothing at all.
 
 agents-setup keeps one source in the repo and turns it into each agent's native config on
 each developer's machine. The generated files are never committed.
+
+## What it looks like
+
+The repo carries the shared config, at the root and in the folders that need their own:
+
+```text
+shop/
+├── AGENTS.md
+├── .agents/
+│   ├── rules/testing.md        # for the whole repo
+│   └── mcp.yaml                # context7, over http
+├── frontend/
+│   ├── AGENTS.md
+│   └── .agents/
+│       ├── rules/react.md      # paths: ["src/**/*.tsx"]
+│       └── skills/ui-review/
+└── backend/
+    ├── AGENTS.md
+    └── .agents/hooks.yaml      # ruff format after each edit
+```
+
+A frontend developer who uses Claude Code installs only what applies to them:
+
+```console
+$ npx agents-setup install --agent claude-code --scope frontend
+claude-code: scopes ., frontend
+  write .claude/rules/agents-setup/testing.md
+  write .claude/rules/agents-setup/frontend__react.md
+  write frontend/.claude/skills/ui-review
+  write .agents/.state/bin/autosync-claude-code.sh
+  write .agents/.state/stamp-claude-code
+  write .claude/settings.local.json
+  secret files: hard
+  waiting for approval:
+    mcp context7 (.): http https://mcp.context7.com/mcp
+  Review them and run agents-setup approve --agent claude-code.
+  6 changes, 0 removed, 0 skipped, 1 waiting for approval
+```
+
+The backend hook is left out, `.env` files and keys are denied to the agent, the MCP server
+waits until they approve it, and none of the written files shows up in `git status`. A
+teammate on Cursor or Codex runs the same command with their agent and gets `.cursor/` or
+`.codex/config.toml` from the same layers.
 
 ## How it works
 
@@ -112,17 +159,24 @@ source. agents-setup makes different choices:
 
 ## Supported agents
 
-| Agent          | Support                                 |
-| -------------- | --------------------------------------- |
-| Claude Code    | [supported](docs/agents/claude-code.md) |
-| Codex          | [supported](docs/agents/codex.md)       |
-| OpenCode       | [supported](docs/agents/opencode.md)    |
-| Hermes Agent   | [supported](docs/agents/hermes.md)      |
-| Cursor         | [supported](docs/agents/cursor.md)      |
-| GitHub Copilot | [supported](docs/agents/copilot.md)     |
-| Antigravity    | planned for 1.3                         |
-| Kimi           | planned for 1.3                         |
-| others         | agent mode                              |
+| Agent                                     | Rules         | Skills | MCP servers  | Hooks        | Plugins | Auto-sync | Secret files |
+| ----------------------------------------- | ------------- | ------ | ------------ | ------------ | ------- | --------- | ------------ |
+| [Claude Code](docs/agents/claude-code.md) | ✓             | ✓      | ✓            | ✓            | ✓       | ✓         | hard         |
+| [Codex](docs/agents/codex.md)             | ✓             | native | ✓            | ✓            | ✓       | ✓         | hard         |
+| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓            | 1.2          | ✓       | 1.2       | partial      |
+| [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | with consent | with consent | by hand | 1.2       | partial      |
+| [Cursor](docs/agents/cursor.md)           | ✓             | native | ✓            | ✓            | by hand | ✓         | partial      |
+| [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓            | ✓            | ✓       | ✓         | partial      |
+
+- **native**: the agent reads `.agents/skills/` itself, nothing is written.
+- **with consent**: Hermes keeps these only in its global config, so they are written there
+  only if you allow it.
+- **Secret files**: how firmly the agent keeps `.env` files and keys away; see
+  [docs/security.md](docs/security.md#secret-files).
+- Antigravity, Kimi and the `grok` CLI are planned for 1.3. Any other agent can follow the
+  skill by hand in [agent mode](docs/agent-mode.md#agents-without-an-adapter).
+
+Per-agent details: [docs/agents/](docs/agents/README.md).
 
 ## Status
 

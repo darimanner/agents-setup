@@ -32,17 +32,14 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   name; `template create` turns a project's layers into a template.
 - **1.0**: the format and commands are stable. Unknown keys in layer files are warnings,
   and a newer format version asks for a newer agents-setup.
+- **1.1**: secret files (`.env`, keys, tokens) are denied to every agent, with team and
+  personal exceptions and a protection level per agent; adapters for Cursor and GitHub
+  Copilot; `install --add` adds a scope to the installed ones.
 
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
-
-### 1.1
-
-- A neutral `permissions` asset, for example denying agents read access to `.env` files.
-- Adapters for Cursor and GitHub Copilot.
-- `install` can add a scope to the ones already installed, instead of replacing them.
 
 ### 1.2
 
