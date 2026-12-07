@@ -198,11 +198,30 @@ describe("adding scopes", () => {
     expect(existsSync(join(root, FRONTEND))).toBe(false);
   });
 
+  it("never brings a sibling of an installed nested scope", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "apps/.agents/rules/a.md": "- A.\n",
+      "apps/web/.agents/rules/w.md": "- W.\n",
+      "apps/api/.agents/rules/p.md": "- P.\n",
+    });
+    await install(root, "--scope", "apps/web");
+    expect(scopes(root)).toEqual([".", "apps", "apps/web"]);
+    await exec(root, ["install", "--agent", "claude-code"], [""]);
+    expect(scopes(root)).toEqual([".", "apps", "apps/web"]);
+    await install(root, "--scope", "frontend", "--add");
+    expect(scopes(root)).toEqual([".", "apps", "frontend", "apps/web"]);
+    await exec(root, ["sync"]);
+    expect(scopes(root)).toEqual([".", "apps", "frontend", "apps/web"]);
+  });
+
   it("drops a layer that is gone when adding", async () => {
     const root = makeRepo(SCOPED);
     await install(root, "--scope", "frontend");
     rmSync(join(root, "frontend"), { recursive: true });
-    expect((await install(root, "--scope", "backend", "--add")).code).toBe(0);
+    const result = await install(root, "--scope", "backend", "--add");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("claude-code: layer frontend no longer exists, dropped\n");
     expect(scopes(root)).toEqual([".", "backend"]);
   });
 });

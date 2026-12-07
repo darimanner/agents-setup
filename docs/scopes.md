@@ -53,4 +53,6 @@ define exactly the same thing. `agents-setup validate` reports conflicts.
   install the ones you keep.
 - In a terminal, `install` asks which parts you work on. Enter keeps the installed scopes,
   and `.` selects the root only.
-- A layer deleted since the install is dropped, as `sync` does.
+- A layer deleted since the install is dropped, with a note, as `sync` does.
+- `install` and `sync` keep the layers that were installed. A layer created later, even
+  under an installed scope, is not picked up on its own: add it with `--add`.

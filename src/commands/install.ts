@@ -8,13 +8,13 @@ import {
   describeItem,
   execute,
   installedAgents,
-  loadState,
   openRepo,
   pendingItems,
   prepare,
   printReport,
   supportedAgents,
 } from "./pipeline.js";
+import { recordedScopes } from "./sync.js";
 
 export const installOptions = {
   agent: { type: "string", multiple: true },
@@ -78,11 +78,9 @@ export async function installCommand(values: InstallValues, cwd: string, io: Io)
   let failed = false;
 
   for (const agent of agents) {
-    // A layer deleted since the install is dropped, as sync does.
-    const state = installedAgents(repo.root).includes(agent as AgentId)
-      ? loadState(repo.root, agent as AgentId)
-      : undefined;
-    const installed = (state?.scopes ?? []).filter((s) => repo.layers.includes(s));
+    const installed = installedAgents(repo.root).includes(agent as AgentId)
+      ? recordedScopes(repo, agent as AgentId, io, false)
+      : [];
     const scopes = chosen && !values.add ? chosen : [...installed, ...(chosen ?? [])];
     const choices: Choices = {
       autoSync: values["no-auto-sync"] !== true,
