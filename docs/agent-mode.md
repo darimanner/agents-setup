@@ -23,6 +23,7 @@ so it works in every project:
 | Codex        | `~/.agents/skills/agents-setup/` |
 | OpenCode     | `~/.agents/skills/agents-setup/` |
 | Hermes Agent | `~/.hermes/skills/agents-setup/` |
+| Cursor       | `~/.agents/skills/agents-setup/` |
 
 Hermes uses `$HERMES_HOME` instead of `~/.hermes` when it is set. This is the one thing agents-setup installs outside a project, and only when you run this
 command. Run it again after an update to get the new version. A copy you changed is left

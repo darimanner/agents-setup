@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -176,6 +176,86 @@ describe("hook runner", () => {
     expect(read(".env", tmpdir()).stdout).toBe("");
     // The hook is global: a session started elsewhere still may not read this repo's secrets.
     expect(read(join(root, ".env"), tmpdir()).stdout).toContain('"block"');
+  });
+
+  it("answers Cursor's beforeReadFile with a decision either way", () => {
+    const runner = hookRunnerPath("cursor");
+    const root = setup({}, runner);
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      format: "cursor",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const read = (rel: string) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+        cwd: root,
+        input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, rel) }),
+        encoding: "utf8",
+      });
+    const denied = read("api/.env");
+    expect(denied.status).toBe(0);
+    expect(JSON.parse(denied.stdout)).toEqual({
+      permission: "deny",
+      user_message: "agents-setup: api/.env is a secret file; ask the user to add an exception",
+    });
+    expect(JSON.parse(read("api/.env.example").stdout)).toEqual({ permission: "allow" });
+    expect(JSON.parse(read("../outside/.env").stdout)).toEqual({ permission: "allow" });
+  });
+
+  it("denies a secret file that links outside the repo", () => {
+    const runner = hookRunnerPath("cursor");
+    const root = setup({}, runner);
+    const outside = makeRepo({ "proj.env": "x\n" });
+    symlinkSync(join(outside, "proj.env"), join(root, ".env"));
+    const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      cwd: root,
+      input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, ".env") }),
+      encoding: "utf8",
+    });
+    expect(JSON.parse(result.stdout).permission).toBe("deny");
+  });
+
+  it("always gives Cursor a decision: no runner, bad input, a command that prints text", () => {
+    const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
+    const cursor = (root: string, s: HookSpec, input: string) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", s)], {
+        cwd: root,
+        input,
+        encoding: "utf8",
+      }).stdout;
+    expect(JSON.parse(cursor(makeRepo({}), spec, "{}"))).toEqual({ permission: "allow" });
+    const root = setup({}, hookRunnerPath("cursor"));
+    expect(JSON.parse(cursor(root, spec, "not json"))).toEqual({ permission: "allow" });
+    const tool: HookSpec = {
+      event: "before-tool",
+      layer: ".",
+      format: "cursor",
+      command: "echo ok",
+    };
+    expect(JSON.parse(cursor(root, tool, '{"tool_name":"Shell"}'))).toEqual({
+      permission: "allow",
+    });
+    const own: HookSpec = { ...tool, command: `echo '{"permission":"deny"}'` };
+    expect(JSON.parse(cursor(root, own, '{"tool_name":"Shell"}'))).toEqual({ permission: "deny" });
+  });
+
+  it("formats the file Cursor edited", () => {
+    const root = setup({ "a.py": "" }, hookRunnerPath("cursor"));
+    const spec: HookSpec = {
+      event: "after-edit",
+      layer: ".",
+      match: "*.py",
+      command: "echo {file} > out.txt",
+    };
+    spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      cwd: root,
+      input: JSON.stringify({ hook_event_name: "afterFileEdit", file_path: join(root, "a.py") }),
+      encoding: "utf8",
+    });
+    expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("a.py\n");
   });
 
   it("reads Hermes edit tools: a path or a patch", () => {

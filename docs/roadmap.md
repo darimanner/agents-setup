@@ -55,7 +55,8 @@ adapter, it can use agent mode.
 
 - `template update`: pull a newer version of an applied template into a project.
 - A Claude Code plugin that ships the `agents-setup` skill.
-- Adapters for Antigravity (IDE and CLI) and Kimi.
+- Adapters for Antigravity (IDE and CLI), Kimi and the `grok` CLI of Grok Build (formerly
+  Cursor), which reads other files than the editor.
 
 ### 1.4
 

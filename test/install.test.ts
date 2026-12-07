@@ -93,7 +93,9 @@ describe("install", () => {
     const root = makeRepo(REPO);
     const result = await exec(root, ["install"], ["", "frontend", "y"]);
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain("Agent (claude-code, codex, opencode, hermes) [claude-code]");
+    expect(result.stdout).toContain(
+      "Agent (claude-code, codex, opencode, hermes, cursor) [claude-code]",
+    );
     expect(result.stdout).toContain("Which parts do you work on? (frontend, all");
     expect(existsSync(join(root, ".claude/rules/agents-setup/frontend__react.md"))).toBe(true);
     expect(existsSync(join(root, ".mcp.json"))).toBe(true);
@@ -510,5 +512,52 @@ describe("install for codex", () => {
     expect(readFileSync(join(root, ".codex/config.toml"), "utf8")).toBe(mine);
     const status = await exec(root, ["status"]);
     expect(status.stdout).toContain("codex: scopes ., up to date, secret files: none\n");
+  });
+});
+
+describe("cursor", () => {
+  it("writes .cursor files, keeps them out of git and removes them on uninstall", async () => {
+    const root = makeRepo(REPO);
+    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    expect(install.code).toBe(0);
+    expect(install.stdout).toContain("  secret files: partial\n");
+    const hooks = json(root, ".cursor/hooks.json");
+    expect(hooks.version).toBe(1);
+    expect(hooks.hooks.beforeReadFile).toHaveLength(1);
+    expect(json(root, ".cursor/mcp.json").mcpServers.docs.url).toBe("https://mcp.context7.com/mcp");
+    expect(existsSync(join(root, ".cursor/rules/agents-setup/general.mdc"))).toBe(true);
+    const status = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(status).not.toContain(".cursor");
+    // The version key stays planned while agents-setup owns it, so sync keeps the file whole.
+    await exec(root, ["sync"]);
+    expect(json(root, ".cursor/hooks.json").version).toBe(1);
+
+    await exec(root, ["uninstall", "--agent", "cursor"]);
+    expect(existsSync(join(root, ".cursor"))).toBe(false);
+  });
+
+  it("merges into the user's hooks.json and leaves their keys", async () => {
+    const root = makeRepo(REPO);
+    const mine = '{ "version": 1, "hooks": { "stop": [{ "command": "./mine.sh" }] } }\n';
+    writeFiles(root, { ".cursor/hooks.json": mine });
+    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain(" 0 skipped");
+    expect(json(root, ".cursor/hooks.json").hooks.beforeReadFile).toHaveLength(1);
+    await exec(root, ["uninstall", "--agent", "cursor"]);
+    expect(json(root, ".cursor/hooks.json")).toEqual(JSON.parse(mine));
+  });
+
+  it("leaves a committed hooks.json alone and says secret files are not denied", async () => {
+    const root = makeRepo({ ...REPO, ".cursor/hooks.json": '{ "version": 1, "hooks": {} }\n' });
+    execFileSync("git", ["add", ".cursor/hooks.json"], { cwd: root });
+    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain(
+      "warning: .cursor/hooks.json was skipped, so secret files are not denied",
+    );
   });
 });

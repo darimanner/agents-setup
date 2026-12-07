@@ -1,0 +1,61 @@
+# Cursor
+
+Verified on December 7, 2026 against the official docs, which now live at
+[docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok
+Build ([rules](https://docs.grok.com/build/agents-window/rules),
+[skills](https://docs.grok.com/build/agents-window/skills),
+[MCP](https://docs.grok.com/build/agents-window/mcp),
+[hooks](https://docs.grok.com/build/agents-window/hooks),
+[ignore file](https://docs.grok.com/build/agents-window/reference/ignore-file)). Not
+checked live: Cursor was not installed on the test machine.
+
+The adapter targets the editor (the Agents Window). The new `grok` CLI reads other files
+and gets its own adapter later (see the [roadmap](../roadmap.md)); the legacy
+`cursor-agent` is not supported.
+
+## What gets installed
+
+| Layer content | Where it goes                                                   | Per folder                                  |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------- |
+| `AGENTS.md`   | nothing to do: read natively                                    | yes, nested files apply to their folder     |
+| rules         | copies in `.cursor/rules/agents-setup/*.mdc`                    | yes, through `globs`                        |
+| skills        | nothing to do: Cursor reads every `.agents/skills/` in the repo | yes, each folder applies to its own subtree |
+| MCP servers   | `.cursor/mcp.json`, with `${VAR}` turned into `${env:VAR}`      | no, active for the whole project            |
+| hooks         | `.cursor/hooks.json`, through the shared runner                 | yes, the runner filters edits by layer      |
+| plugins       | skipped with a warning: Cursor installs plugins from its app    |                                             |
+| auto-sync     | a `sessionStart` hook                                           |                                             |
+
+A rule from the root layer without `paths` gets `alwaysApply: true`. A rule with `paths`,
+or any rule from a nested layer, gets `globs` relative to the repo root and
+`alwaysApply: false`, so Cursor attaches it when a matching file is in context.
+
+Hook events map as follows: `after-edit` to `afterFileEdit`, `before-tool` to `preToolUse`
+(the hook's `match` is the tool matcher, in Cursor's names such as `Shell`, `Read`,
+`Write`), `session-start` to `sessionStart`, `stop` to `stop`. Project hooks run in trusted
+workspaces only.
+
+Secret files are kept from the agent's read tool by a `beforeReadFile` hook that runs the
+agents-setup runner. It decides when the file is read, so an exception works as soon as
+it is in `permissions.local.yaml` and synced, and so does a secret file created later.
+
+## Limits
+
+- Secret files are `partial`: the hook covers the agent's read tool, not the terminal or
+  MCP tools. `.cursorignore` is left alone; Cursor already ignores `.gitignore`d files and
+  `.env*` by default, and its docs say the file is not a security boundary.
+- agents-setup never writes a file tracked by git. If your team commits
+  `.cursor/hooks.json` or `.cursor/mcp.json`, the hooks or MCP servers from the layers are
+  skipped, the CLI says so, and `status` shows `secret files: none`.
+- Cursor sees the skills of every layer, not only the selected scopes, since it finds
+  `.agents/skills/` folders itself.
+- If Claude Code is installed too, its links in `.claude/skills/` are another folder
+  Cursor reads, so a skill may be listed twice.
+- A glob in a rule's `paths` that contains a comma breaks, since Cursor splits `globs` at
+  commas. The CLI warns.
+- Every file read starts Node for the hook. Not measured on a large repo.
+- Cursor blocks a permission hook whose output is not a decision, so the runner always
+  prints one, and so does the hook command when the runner is missing. A `before-tool`
+  command may print its own `{"permission": ...}`; any other output is replaced with
+  `allow`, and exit code 2 still denies.
+- If Cursor cannot find `node` on its `PATH` (for example a Node from nvm and Cursor
+  started from the Dock), the hooks fail and Cursor lets the reads through.
