@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { opencode } from "../src/adapters/opencode.js";
+import { autosyncPath, stampPath } from "../src/core/autosync.js";
+import { HOOK_RUNNER, hookRunnerPath } from "../src/core/hook-runner.js";
+import {
+  OPENCODE_PLUGIN,
+  OPENCODE_PLUGIN_PATH,
+  opencodeHookFile,
+} from "../src/core/opencode-plugin.js";
 import type { Operation } from "../src/core/plan.js";
+import type { Hook } from "../src/core/types.js";
 import { makeRepo, planWith } from "./helpers.js";
 
 const isRead = (op: Operation) => op.kind === "merge-json" && op.key[0] === "permission";
@@ -89,14 +97,53 @@ describe("opencode adapter", () => {
     ]);
   });
 
-  it("skips hooks without asking to approve them", () => {
+  it("writes the plugin, the runner and one approval-gated spec per hook", () => {
     const { operations, warnings, approvals } = planFor({
       ".agents/hooks.yaml":
-        "hooks:\n  fmt:\n    event: after-edit\n    command: ruff format {file}\n",
+        "hooks:\n  fmt:\n    event: after-edit\n    match: '**/*.py'\n    command: ruff format {file}\n",
+      "api/.agents/hooks.yaml":
+        "hooks:\n  guard:\n    event: before-tool\n    match: bash\n    command: ./guard.sh\n",
     });
-    expect(operations).toEqual([]);
-    expect(approvals).toEqual([]);
-    expect(warnings).toEqual(["1 hook skipped: hooks for OpenCode are not supported yet"]);
+    expect(operations).toEqual([
+      {
+        kind: "write",
+        path: opencodeHookFile({ layer: ".", name: "fmt" } as Hook),
+        content: JSON.stringify({
+          event: "after-edit",
+          layer: ".",
+          match: "**/*.py",
+          command: "ruff format {file}",
+        }),
+        readonly: true,
+        approval: "hook:.:fmt",
+      },
+      {
+        kind: "write",
+        path: opencodeHookFile({ layer: "api", name: "guard" } as Hook),
+        content: JSON.stringify({
+          event: "before-tool",
+          layer: "api",
+          match: "bash",
+          command: "./guard.sh",
+        }),
+        readonly: true,
+        approval: "hook:api:guard",
+      },
+      { kind: "write", path: OPENCODE_PLUGIN_PATH, content: OPENCODE_PLUGIN, readonly: true },
+      { kind: "write", path: hookRunnerPath("opencode"), content: HOOK_RUNNER, readonly: true },
+    ]);
+    expect(approvals.map((a) => a.id)).toEqual(["hook:.:fmt", "hook:api:guard"]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("writes the plugin and the auto-sync files for auto-sync alone", () => {
+    const plan = planWith(opencode, {}, makeRepo({}), { autoSync: { cli: "/x/cli.js" } });
+    const paths = plan.operations.filter((op) => !isRead(op)).map((op) => op.path);
+    expect(paths).toEqual([OPENCODE_PLUGIN_PATH, autosyncPath("opencode"), stampPath("opencode")]);
+  });
+
+  it("writes no plugin without hooks and with auto-sync off", () => {
+    expect(planFor({}).operations).toEqual([]);
   });
 
   it("leaves skills to OpenCode and warns about nested ones", () => {

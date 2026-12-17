@@ -40,8 +40,8 @@ on Linux and macOS with Node 22 and 26.
 
 ## Workflow
 
-- Small foundation changes went straight to `main`. Everything else is one PR per change,
-  with tests and docs, merged after CI is green.
+- Small foundation changes went straight to `main`. Everything else is one PR per change or
+  a few small ones, with tests and docs, merged after CI is green.
 - Use the issue and PR templates in `.github/`.
 - Commit subjects use the imperative mood and stay under 72 characters.
 - Everything is written in American English.

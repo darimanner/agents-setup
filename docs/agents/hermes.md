@@ -1,12 +1,13 @@
 # Hermes Agent
 
 Verified on November 10, 2026 against the Hermes Agent docs
-([context files](https://hermes-agent.nousresearch.com/docs/user-guide/features/context-files),
-[skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills),
-[hooks](https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks),
-[MCP](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference)) and its
-source, release v0.23.1. Checked on December 2, 2026 with Hermes v0.23.1 on Linux, against
-a copy of a real global config:
+([context files](https://hermesagent.com/docs/user-guide/features/context-files),
+[skills](https://hermesagent.com/docs/user-guide/features/skills),
+[hooks](https://hermesagent.com/docs/user-guide/features/hooks),
+[MCP](https://hermesagent.com/docs/reference/mcp-config-reference)) and its source,
+release v0.23.1, and again on December 18, 2026 against the docs and source of v1.0.6.
+Checked on December 2, 2026 with Hermes v0.23.1 on Linux, against a copy of a real global
+config:
 
 - `hermes mcp test` connects to the installed MCP server.
 - `hermes hooks test` runs each hook through the runner. Edits by `write_file` and `patch`
@@ -14,6 +15,12 @@ a copy of a real global config:
 - `hermes skills trust` loads the repo's skills.
 - The user's own `mcp_servers` and `hooks` stay as they were, and `uninstall` leaves the
   file byte for byte.
+
+Checked on December 18, 2026 with Hermes v1.0.6 on Linux, against a copy of a real global
+config: `hermes hooks list` reads every entry agents-setup writes, the auto-sync entry exits
+0 for a session outside the repo, and after Hermes rewrites the file in between
+(`hermes config set`), `sync` changes nothing and `uninstall` leaves the file byte for byte
+as Hermes left it.
 
 Not yet checked in a chat session with a model.
 
@@ -32,6 +39,7 @@ or pass `--allow-global`. Without it, `install` lists what it skipped.
 | MCP servers   | `mcp_servers` in the global config, with consent                      | no, active in every Hermes session                     |
 | hooks         | `hooks` in the global config, with consent, through `hook-hermes.mjs` | yes: they act only for sessions inside this repo       |
 | plugins       | nowhere: install them with `hermes plugins install`                   |                                                        |
+| auto-sync     | an `on_session_start` hook in the global config, with consent         | yes: it acts only for sessions inside this repo        |
 
 How agents-setup edits the global config:
 
@@ -75,7 +83,11 @@ into an existing `approvals:` block, and `uninstall` restores the file byte for 
   `hermes chat`.
 - A hook runs only when Hermes runs inside this repo. Sessions started through the Hermes
   gateway may run from another folder, and then the hook stays silent.
-- No auto-sync yet: run `agents-setup sync` after `git pull`.
+- Auto-sync runs at the first turn of a session, after Hermes built its prompt, so what it
+  changes applies from the next session, or after `/reload skills` and `/reload mcp`.
+  `on_session_open` fires earlier, but Hermes delivers it in the gateway, which may run
+  from another folder. Without `node` the sync falls back to a note asking you to run
+  `agents-setup sync`, which Hermes does not show.
 - Secret files are `partial`: `search_files`, `execute_code` scripts and shell commands
   that build a path (`cat $(ls)`, a script) can still read them. Without consent nothing is
   installed and `status` says `none`.

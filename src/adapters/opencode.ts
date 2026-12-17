@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { plural } from "../commands/format.js";
+import { autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { globToRegExp } from "../core/glob.js";
+import { HOOK_RUNNER, type HookSpec, hookRunnerPath } from "../core/hook-runner.js";
+import {
+  OPENCODE_PLUGIN,
+  OPENCODE_PLUGIN_PATH,
+  opencodeHookFile,
+} from "../core/opencode-plugin.js";
 import { isDenied, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import { listMatchingFiles } from "../core/repo.js";
@@ -127,7 +133,22 @@ function plan(ctx: AdapterContext) {
         );
       }
     }
-    hooks += content.hooks.length;
+    for (const hook of content.hooks) {
+      hooks++;
+      const spec: HookSpec = {
+        event: hook.event,
+        layer: hook.layer,
+        ...(hook.match !== undefined && { match: hook.match }),
+        command: hook.command,
+      };
+      operations.push({
+        kind: "write",
+        path: opencodeHookFile(hook),
+        content: JSON.stringify(spec),
+        readonly: true,
+        approval: approvalId("hook", hook.layer, hook.name),
+      });
+    }
     for (const plugin of content.plugins) {
       if (plugin.agent !== "opencode") continue;
       operations.push({
@@ -140,11 +161,30 @@ function plan(ctx: AdapterContext) {
       });
     }
   }
-  if (hooks > 0) {
-    warnings.push(`${plural(hooks, "hook")} skipped: hooks for OpenCode are not supported yet`);
-  }
-
   const v2 = usesV2Permissions(ctx.root);
+
+  // The plugin is agents-setup's own code: no approval. It runs only the approved specs.
+  if (hooks > 0 || ctx.autoSync) {
+    operations.push({
+      kind: "write",
+      path: OPENCODE_PLUGIN_PATH,
+      content: OPENCODE_PLUGIN,
+      readonly: true,
+    });
+  }
+  if (ctx.autoSync) {
+    // Exceptions name each existing secret file, so a new one must trigger a sync.
+    const watched = v2 ? [] : ruleSet(ctx.contents).deny;
+    operations.push(...autosyncFiles("opencode", ctx.root, ctx.autoSync.cli, watched));
+  }
+  if (hooks > 0) {
+    operations.push({
+      kind: "write",
+      path: hookRunnerPath("opencode"),
+      content: HOOK_RUNNER,
+      readonly: true,
+    });
+  }
   if (v2) {
     warnings.push(
       `OpenCode: ${CONFIG} uses the v2 permissions list, and agents-setup writes the v1 permission key, so secret files are not denied`,

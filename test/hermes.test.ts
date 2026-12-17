@@ -1,10 +1,20 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hermes } from "../src/adapters/hermes.js";
+import { AUTOSYNC_EVENT, hermes, hermesAutosyncEntry } from "../src/adapters/hermes.js";
+import { AUTOSYNC_ID, autosyncPath, stampPath } from "../src/core/autosync.js";
 import { hookRunnerPath } from "../src/core/hook-runner.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { makeRepo, planWith, writeFiles } from "./helpers.js";
 
 let home: string;
 beforeEach(() => {
@@ -146,4 +156,55 @@ describe("hermes secret files", () => {
     ]);
     expect(plan.readProtection).toBe("none");
   });
+});
+
+describe("hermes auto-sync", () => {
+  const autoSync = { cli: "/x/cli.js" };
+
+  it("adds the auto-sync hook with --allow-global, without approval", () => {
+    const root = makeRepo({});
+    writeFileSync(join(home, "config.yaml"), "model: x\n");
+    const plan = planWith(hermes, {}, root, { allowGlobal: true, autoSync });
+    const entry = plan.operations.find((op) => "id" in op && op.id === AUTOSYNC_ID);
+    expect(entry).toEqual({
+      kind: "merge-json-item",
+      path: join(home, "config.yaml"),
+      key: ["hooks", AUTOSYNC_EVENT],
+      id: AUTOSYNC_ID,
+      value: hermesAutosyncEntry(root),
+    });
+    const paths = plan.operations.map((op) => op.path);
+    expect(paths).toContain(autosyncPath("hermes"));
+    expect(paths).toContain(stampPath("hermes"));
+  });
+
+  it("skips auto-sync without --allow-global and names it", () => {
+    const plan = planWith(hermes, {}, makeRepo({}), { autoSync });
+    expect(plan.globalSkipped?.items).toContain(
+      "auto-sync: sync this repo when a Hermes session starts in it",
+    );
+    expect(plan.operations).toEqual([]);
+  });
+
+  // Review Focus 2: a sibling whose name starts with the root, and roots with a space or quote.
+  for (const name of ["repo", "my repo", "it's"]) {
+    it(`the entry runs the script only for sessions inside the repo (${name})`, () => {
+      const parent = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-hermes-root-")));
+      const root = join(parent, name);
+      mkdirSync(join(root, "sub"), { recursive: true });
+      mkdirSync(`${root}-old`);
+      writeFiles(root, { [autosyncPath("hermes")]: 'echo ran >> "$(dirname "$0")/ran.log"\n' });
+      const log = join(root, autosyncPath("hermes"), "../ran.log");
+      const fire = (cwd: string) => {
+        const { command } = hermesAutosyncEntry(root) as { command: string };
+        const input = JSON.stringify({ hook_event_name: AUTOSYNC_EVENT, session_id: "s", cwd });
+        return spawnSync("/bin/sh", ["-c", command], { input, encoding: "utf8" }).status;
+      };
+      for (const cwd of [`${root}-old`, "/tmp", ""]) expect(fire(cwd)).toBe(0);
+      expect(existsSync(log)).toBe(false);
+      expect(fire(root)).toBe(0);
+      expect(fire(join(root, "sub"))).toBe(0);
+      expect(readFileSync(log, "utf8")).toBe("ran\nran\n");
+    });
+  }
 });
