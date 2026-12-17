@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -570,6 +571,30 @@ describe("grok-build", () => {
 
     await exec(root, ["uninstall", "--agent", "cursor"]);
     expect(existsSync(join(root, ".cursor"))).toBe(false);
+  });
+
+  it("moves a 1.1 install made under cursor to grok-build on the next sync", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "grok-build", "--yes", "--no-auto-sync"]);
+    // What 1.1 left: the state and the runner under the cursor id.
+    const dir = join(root, ".agents/.state");
+    const state = json(root, ".agents/.state/grok-build.json");
+    const runner = state.files[".agents/.state/bin/hook-grok-build.mjs"];
+    delete state.files[".agents/.state/bin/hook-grok-build.mjs"];
+    state.files[".agents/.state/bin/hook-cursor.mjs"] = runner;
+    writeFiles(root, {
+      ".agents/.state/cursor.json": JSON.stringify({ ...state, agent: "cursor" }),
+    });
+    rmSync(join(dir, "grok-build.json"));
+    renameSync(join(dir, "bin/hook-grok-build.mjs"), join(dir, "bin/hook-cursor.mjs"));
+
+    const sync = await exec(root, ["sync"]);
+    expect(sync.code).toBe(0);
+    expect(existsSync(join(dir, "cursor.json"))).toBe(false);
+    expect(existsSync(join(dir, "bin/hook-cursor.mjs"))).toBe(false);
+    expect(existsSync(join(dir, "bin/hook-grok-build.mjs"))).toBe(true);
+    expect(JSON.stringify(json(root, ".cursor/hooks.json"))).toContain("hook-grok-build.mjs");
+    expect((await exec(root, ["approve", "--list"])).stdout).toBe("Nothing waits for approval.\n");
   });
 
   it("merges into the user's hooks.json and leaves their keys", async () => {

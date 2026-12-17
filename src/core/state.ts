@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { generatedPaths, updateExclude } from "./exclude.js";
 import { isRecord } from "./formats/common.js";
 import type { ReadProtection } from "./plan.js";
-import type { AgentId } from "./types.js";
+import { AGENT_ALIASES, type AgentId } from "./types.js";
 
 export interface MergedFile {
   /** Whether agents-setup created the file, so uninstall may delete it once empty. */
@@ -78,6 +79,42 @@ export function readState(root: string, agent: AgentId): AgentState | undefined 
     throw new InvalidStateError(path);
   }
   return data as unknown as AgentState;
+}
+
+/**
+ * Moves a state recorded under an old agent id (`cursor.json`) to the new id, approvals kept;
+ * the next sync rewrites the files that carry the old id. Returns a warning when it could not.
+ */
+export function migrateLegacyState(root: string): string | undefined {
+  for (const [old, agent] of Object.entries(AGENT_ALIASES)) {
+    const from = join(root, ".agents", ".state", `${old}.json`);
+    if (!existsSync(from)) continue;
+    const to = statePath(root, agent);
+    const shown = (path: string) => relative(root, path);
+    if (existsSync(to)) {
+      return `${shown(from)} and ${shown(to)} both exist, so neither was changed: delete the one of the install you no longer use`;
+    }
+    const unreadable = `${shown(from)} could not be moved to ${shown(to)}: delete it and install ${agent} again`;
+    let data: unknown;
+    try {
+      data = JSON.parse(readFileSync(from, "utf8"));
+    } catch {
+      return unreadable;
+    }
+    if (!isRecord(data) || data.agent !== old) return unreadable;
+    writeFileSync(to, `${JSON.stringify({ ...data, agent }, null, 2)}\n`);
+    let state: AgentState | undefined;
+    try {
+      state = readState(root, agent);
+    } catch {
+      rmSync(to);
+      return unreadable;
+    }
+    rmSync(from);
+    updateExclude(root, old as AgentId, []);
+    if (state) updateExclude(root, agent, generatedPaths(state));
+  }
+  return undefined;
 }
 
 /** Writes atomically so a crash never leaves a half-written state file. */

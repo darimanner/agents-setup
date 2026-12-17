@@ -13,6 +13,7 @@ import { findRepoRoot, listRepoFiles, listTrackedFiles } from "../core/repo.js";
 import {
   type AgentState,
   InvalidStateError,
+  migrateLegacyState,
   readState,
   statePath,
   writeState,
@@ -31,7 +32,7 @@ export interface Repo {
   layers: string[];
 }
 
-export function openRepo(cwd: string): Repo {
+export function openRepo(cwd: string, io: Io): Repo {
   const root = findRepoRoot(cwd);
   // Committed state came from someone else's machine: its approvals and scripts are not yours.
   const committed = [...listTrackedFiles(root)].filter((f) =>
@@ -47,6 +48,8 @@ export function openRepo(cwd: string): Repo {
       ].join("\n"),
     );
   }
+  const warning = migrateLegacyState(root);
+  if (warning) io.stdout(`warning: ${warning}\n`);
   const files = listRepoFiles(root);
   return { root, files, layers: discoverLayers(files) };
 }

@@ -55,7 +55,7 @@ export function recordedScopes(repo: Repo, agent: AgentId, io: Io, quiet: boolea
 }
 
 export async function syncCommand(values: SyncValues, cwd: string, io: Io): Promise<number> {
-  const repo = openRepo(cwd);
+  const repo = openRepo(cwd, io);
   const agents = targetAgents(repo, values.agent, io);
   const quiet = values.quiet === true;
   if (agents.length === 0) {

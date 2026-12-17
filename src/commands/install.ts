@@ -72,7 +72,7 @@ async function chooseScopes(
 }
 
 export async function installCommand(values: InstallValues, cwd: string, io: Io): Promise<number> {
-  const repo = openRepo(cwd);
+  const repo = openRepo(cwd, io);
   const agents = await chooseAgents(io, values.agent);
   const chosen = await chooseScopes(io, values.scope, repo.layers);
   const dryRun = values["dry-run"] === true;
