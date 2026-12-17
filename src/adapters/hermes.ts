@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { plural } from "../commands/format.js";
+import { AUTOSYNC_ID, autosyncFiles, autosyncPath } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
 import { globToRegExp } from "../core/glob.js";
@@ -48,6 +49,22 @@ function runnerEntry(root: string, spec: HookSpec, matcher?: string): Record<str
   const runner = join(root, hookRunnerPath("hermes"));
   const command = `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(JSON.stringify(spec))}`;
   return { ...(matcher !== undefined && { matcher }), command, timeout: 60 };
+}
+
+/**
+ * Fires at a session's first turn, after Hermes built the prompt, so a sync applies from the
+ * next session. `on_session_open` would come earlier, but only for sessions the gateway opens.
+ */
+export const AUTOSYNC_EVENT = "on_session_start";
+
+/**
+ * Runs this repo's auto-sync script when the session's folder (`cwd` in the stdin JSON) is
+ * the repo or inside it; any other session returns at once. No node needed: the check is sh.
+ * A `cwd` JSON escapes (a quote or backslash in the path) never matches, so nothing runs.
+ */
+export function hermesAutosyncEntry(root: string): Record<string, unknown> {
+  const script = `d=$(sed -n 's/.*"cwd": *"\\([^"]*\\)".*/\\1/p' | head -n 1); case "$d/" in "$0"/*) sh "$0/${autosyncPath("hermes")}" </dev/null >/dev/null 2>&1;; esac; exit 0`;
+  return { command: `sh -c ${shellQuote(script)} ${shellQuote(root)}`, timeout: 60 };
 }
 
 function hookEntry(root: string, hook: Hook): Record<string, unknown> {
@@ -152,6 +169,7 @@ function plan(ctx: AdapterContext) {
     ...[...servers.values()].map((s) => `mcp ${s.name} (${s.layer})`),
     ...hooks.map((h) => `hook ${h.name} (${h.layer}): on ${h.event} runs ${h.command}`),
     "permissions secrets (.): block reading secret files in this repo",
+    ...(ctx.autoSync ? ["auto-sync: sync this repo when a Hermes session starts in it"] : []),
   ];
   let readProtection: "partial" | "none" = "none";
   let globalSkipped: { file: string; items: string[] } | undefined;
@@ -205,6 +223,16 @@ function plan(ctx: AdapterContext) {
       });
     }
     readProtection = "partial";
+    if (ctx.autoSync) {
+      // Shell deny patterns name existing secret files, so a new one must trigger a sync.
+      operations.push(...autosyncFiles("hermes", ctx.root, ctx.autoSync.cli, rules.deny), {
+        kind: "merge-json-item",
+        path: file,
+        key: ["hooks", AUTOSYNC_EVENT],
+        id: AUTOSYNC_ID,
+        value: hermesAutosyncEntry(ctx.root),
+      });
+    }
     if (servers.size > 0) {
       warnings.push(`MCP servers in ${file} are active in every Hermes session, not only here`);
     }
