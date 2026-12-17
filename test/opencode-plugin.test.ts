@@ -49,15 +49,15 @@ const hook = (event: Hook["event"], command: string, match?: string, layer = "."
 
 /** A fake v2 context that records registrations and replays events to subscribers. */
 function v2Context(root: string, events: { type: string }[]) {
-  const tool = {} as Record<"execute.before" | "execute.after", ToolHook>;
+  const tool = {} as Record<"execute.before" | "execute.after" | "prompt", ToolHook>;
+  const register = async (name: "execute.before" | "execute.after" | "prompt", fn: ToolHook) => {
+    tool[name] = fn;
+    return { dispose: async () => {} };
+  };
   const ctx = {
     location: { directory: root },
-    tool: {
-      hook: async (name: "execute.before" | "execute.after", fn: ToolHook) => {
-        tool[name] = fn;
-        return { dispose: async () => {} };
-      },
-    },
+    tool: { hook: register },
+    session: { hook: register },
     event: {
       subscribe: () =>
         (async function* () {
@@ -150,12 +150,21 @@ describe("OpenCode plugin", () => {
     const { root, mod } = await load([
       hook("before-tool", "echo blocked >&2; exit 2", "bash"),
       hook("after-edit", "echo {file} > file.txt"),
-      hook("session-start", "touch started"),
+      hook("session-start", "echo x >> started"),
+      hook("stop", "echo y >> stopped"),
     ]);
-    const { ctx, tool } = v2Context(root, [{ type: "session.created" }]);
+    const { ctx, tool } = v2Context(root, [
+      { type: "session.idle" },
+      { type: "session.execution.succeeded" },
+    ]);
     await mod.setup(ctx);
+    // v2 may create the session before a subscription sees it: start on its first prompt.
+    await tool.prompt({ sessionID: "s1", prompt: { text: "hi" } });
+    await tool.prompt({ sessionID: "s1", prompt: { text: "again" } });
+    expect(readFileSync(join(root, "started"), "utf8")).toBe("x\n");
+    // OpenCode 2 calls its shell tool "shell"; a hook written for v1's "bash" still applies.
     await expect(
-      (async () => tool["execute.before"]({ tool: "bash", input: { command: "ls" } }))(),
+      (async () => tool["execute.before"]({ tool: "shell", input: { command: "ls" } }))(),
     ).rejects.toThrow("blocked");
     await tool["execute.after"]({
       tool: "write",
@@ -163,8 +172,9 @@ describe("OpenCode plugin", () => {
       status: "completed",
     });
     expect(readFileSync(join(root, "file.txt"), "utf8")).toBe("b.md\n");
+    // v2 ends a turn with session.execution.succeeded; session.idle is v1's and is ignored.
     await settle();
-    expect(existsSync(join(root, "started"))).toBe(true);
+    expect(readFileSync(join(root, "stopped"), "utf8")).toBe("y\n");
   });
 
   it("runs the auto-sync script on session.created when it exists", async () => {

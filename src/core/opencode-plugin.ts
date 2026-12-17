@@ -44,10 +44,12 @@ function loadSpecs() {
   return specs;
 }
 
+// OpenCode 2 renamed bash to shell: one match covers both versions.
 const toolMatches = (match, tool) => {
   if (typeof match !== "string") return true;
   try {
-    return new RegExp("^(?:" + match + ")$", "i").test(tool);
+    const re = new RegExp("^(?:" + match + ")$", "i");
+    return re.test(tool) || (tool === "shell" && re.test("bash"));
   } catch {
     return false;
   }
@@ -104,13 +106,12 @@ function handlers(directory) {
       const name = String(tool ?? "");
       if (EDIT_TOOLS.test(name)) await each("after-edit", stdin(name, args));
     },
-    async event(type) {
-      if (type === "session.created") {
-        if (existsSync(autosync)) await run("/bin/sh", [autosync], "");
-        await each("session-start", JSON.stringify({ cwd }));
-      } else if (type === "session.idle") {
-        await each("stop", JSON.stringify({ cwd }));
-      }
+    async start() {
+      if (existsSync(autosync)) await run("/bin/sh", [autosync], "");
+      await each("session-start", JSON.stringify({ cwd }));
+    },
+    async stop() {
+      await each("stop", JSON.stringify({ cwd }));
     },
   };
 }
@@ -122,7 +123,11 @@ export default {
     return {
       "tool.execute.before": async (i, o) => h.before(i && i.tool, o && o.args),
       "tool.execute.after": async (i) => h.after(i && i.tool, i && i.args),
-      event: async (e) => h.event(e && e.event && e.event.type),
+      event: async (e) => {
+        const type = e && e.event && e.event.type;
+        if (type === "session.created") await h.start();
+        else if (type === "session.idle") await h.stop();
+      },
     };
   },
   async setup(ctx) {
@@ -132,10 +137,20 @@ export default {
       await ctx.tool.hook("execute.after", (e) =>
         e.status === "error" ? undefined : h.after(e.tool, e.input),
       );
+      // session.created can come before the subscription below starts, so a session starts
+      // at its first prompt; the prompt waits, so a sync lands before skills are resolved.
+      const started = new Set();
+      await ctx.session.hook("prompt", async (e) => {
+        if (started.has(e.sessionID)) return;
+        started.add(e.sessionID);
+        await h.start();
+      });
       const controller = new AbortController();
       void (async () => {
         try {
-          for await (const e of ctx.event.subscribe({ signal: controller.signal })) await h.event(e.type);
+          for await (const e of ctx.event.subscribe({ signal: controller.signal })) {
+            if (e.type === "session.execution.succeeded") await h.stop();
+          }
         } catch {}
       })();
       return () => controller.abort();
