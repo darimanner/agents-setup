@@ -44,6 +44,16 @@ describe("grok-build adapter", () => {
     });
   });
 
+  it("expands brace globs, which Grok Build would split at the comma", () => {
+    const { operations, warnings } = planFor({
+      ".agents/rules/ts.md": '---\npaths: ["src/**/*.{ts,tsx}"]\n---\n- Types.\n',
+    });
+    expect(content(operations, ".cursor/rules/agents-setup/ts.mdc")).toContain(
+      "globs: src/**/*.ts,src/**/*.tsx\n",
+    );
+    expect(warnings.join("\n")).not.toContain("commas");
+  });
+
   it("writes MCP servers with Cursor env references", () => {
     const { operations, warnings, approvals } = planFor({
       ".agents/mcp.yaml":

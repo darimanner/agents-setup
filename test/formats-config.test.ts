@@ -139,6 +139,22 @@ describe("hooks.yaml", () => {
     }
   });
 
+  it("before-tool match must be a valid regex", () => {
+    const parse = (event: string, match: string) =>
+      parseHooks(
+        ".",
+        HOOKS_FILE,
+        `hooks:\n  a: { event: ${event}, match: '${match}', command: x }\n`,
+      );
+    const bad = parse("before-tool", "Bash(");
+    expect(bad.hooks).toEqual([]);
+    expect(bad.diagnostics).toHaveLength(1);
+    expect(bad.diagnostics[0]).toMatchObject({ level: "error" });
+    expect(bad.diagnostics[0]?.message).toContain("regex");
+    expect(parse("before-tool", "Read|Write").diagnostics).toEqual([]);
+    expect(parse("after-edit", "src/{a,b").diagnostics).toEqual([]);
+  });
+
   it("rejects a hook without command", () => {
     const { diagnostics } = parseHooks(".", HOOKS_FILE, "hooks:\n  a: { event: stop }\n");
     expect(diagnostics[0]?.message).toContain("command");

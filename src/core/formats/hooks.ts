@@ -5,6 +5,15 @@ function isHookEvent(value: unknown): value is HookEvent {
   return HOOK_EVENTS.includes(value as HookEvent);
 }
 
+function isRegExp(source: string): boolean {
+  try {
+    new RegExp(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function parseHooks(
   layer: string,
   file: string,
@@ -41,6 +50,10 @@ export function parseHooks(
     }
     if (raw.match !== undefined && typeof raw.match !== "string") {
       fail("match must be a string");
+      continue;
+    }
+    if (raw.event === "before-tool" && raw.match !== undefined && !isRegExp(raw.match)) {
+      fail(`before-tool match must be a valid regex: ${raw.match}`);
       continue;
     }
     const hook: Hook = { layer, name, event: raw.event, command: raw.command };

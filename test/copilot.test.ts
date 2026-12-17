@@ -40,6 +40,15 @@ describe("copilot adapter", () => {
     });
   });
 
+  it("expands brace globs in applyTo", () => {
+    const { operations } = planFor({
+      ".agents/rules/ts.md": '---\npaths: ["src/**/*.{ts,tsx}"]\n---\n- Types.\n',
+    });
+    expect(content(operations, ".github/instructions/agents-setup/ts.instructions.md")).toContain(
+      'applyTo: "src/**/*.ts,src/**/*.tsx"\n',
+    );
+  });
+
   it("links skills of nested layers, the root ones are read natively", () => {
     const { operations, warnings } = planFor({
       ".agents/skills/review/SKILL.md": "---\nname: review\ndescription: x\n---\n",

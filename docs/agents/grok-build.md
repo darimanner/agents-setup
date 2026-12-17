@@ -56,8 +56,9 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
   `.agents/skills/` folders itself.
 - If Claude Code is installed too, its links in `.claude/skills/` are another folder
   Cursor reads, so a skill may be listed twice.
-- A glob in a rule's `paths` that contains a comma breaks, since Cursor splits `globs` at
-  commas. The CLI warns.
+- Grok Build splits `globs` at commas, so a brace choice like `src/**/*.{ts,tsx}` is
+  written out as `src/**/*.ts,src/**/*.tsx`. Any other comma in a glob breaks it; the CLI
+  warns.
 - Every file read starts Node for the hook. Not measured on a large repo.
 - Cursor blocks a permission hook whose output is not a decision, so the runner always
   prints one, and so does the hook command when the runner is missing. A `before-tool`
