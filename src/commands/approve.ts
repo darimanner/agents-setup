@@ -28,7 +28,7 @@ export interface ApproveValues {
 
 export async function approveCommand(values: ApproveValues, cwd: string, io: Io): Promise<number> {
   const repo = openRepo(cwd);
-  const agents = targetAgents(repo, values.agent);
+  const agents = targetAgents(repo, values.agent, io);
   const listed: Record<string, unknown>[] = [];
   let result = 0;
 

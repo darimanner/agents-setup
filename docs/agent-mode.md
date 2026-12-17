@@ -23,7 +23,7 @@ so it works in every project:
 | Codex        | `~/.agents/skills/agents-setup/` |
 | OpenCode     | `~/.agents/skills/agents-setup/` |
 | Hermes Agent | `~/.hermes/skills/agents-setup/` |
-| Cursor       | `~/.agents/skills/agents-setup/` |
+| Grok Build   | `~/.agents/skills/agents-setup/` |
 | Copilot      | `~/.agents/skills/agents-setup/` |
 
 Hermes uses `$HERMES_HOME` instead of `~/.hermes` when it is set. This is the one thing agents-setup installs outside a project, and only when you run this

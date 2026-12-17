@@ -1,4 +1,9 @@
-# Cursor
+# Grok Build (formerly Cursor)
+
+Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`; the old id
+`cursor` still works on the command line and in `plugins.yaml`, and the CLI says
+`cursor is now grok-build`. An install made under `cursor` moves to the new id on the next
+command, approvals kept. The files stay where the editor reads them, under `.cursor/`.
 
 Verified on December 7, 2026 against the official docs, which now live at
 [docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok
@@ -9,9 +14,10 @@ Build ([rules](https://docs.grok.com/build/agents-window/rules),
 [ignore file](https://docs.grok.com/build/agents-window/reference/ignore-file)). Not
 checked live: Cursor was not installed on the test machine.
 
-The adapter targets the editor (the Agents Window). The new `grok` CLI reads other files
-and gets its own adapter later (see the [roadmap](../roadmap.md)); the legacy
-`cursor-agent` is not supported.
+The adapter targets the desktop app (the Agents Window): the `.mdc` rules and the
+`beforeReadFile` hook apply there only. The `grok` TUI reads other files (`.grok/rules/`,
+`.grok/hooks/`) and is not covered; it gets its own adapter, `grok`, later (see the
+[roadmap](../roadmap.md)). The legacy `cursor-agent` is not supported.
 
 ## What gets installed
 

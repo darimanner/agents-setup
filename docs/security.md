@@ -54,7 +54,7 @@ them depends on the agent, and `install` and `status` say it for each one:
 | Codex       | a permission profile with deny globs    | hard    |
 | OpenCode    | `permission.read` rules, not the shell  | partial |
 | Hermes      | a `read_file` hook and `approvals.deny` | partial |
-| Cursor      | a `beforeReadFile` hook                 | partial |
+| Grok Build  | a `beforeReadFile` hook                 | partial |
 | Copilot     | a `PreToolUse` hook on `Read`           | partial |
 
 - **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands

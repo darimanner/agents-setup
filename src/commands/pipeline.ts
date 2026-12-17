@@ -17,7 +17,7 @@ import {
   statePath,
   writeState,
 } from "../core/state.js";
-import { AGENT_IDS, type AgentId } from "../core/types.js";
+import { AGENT_IDS, type AgentId, canonicalAgent } from "../core/types.js";
 import { validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
@@ -49,6 +49,19 @@ export function openRepo(cwd: string): Repo {
   }
   const files = listRepoFiles(root);
   return { root, files, layers: discoverLayers(files) };
+}
+
+/** Agent ids as given, old ids replaced; each old id is named once. */
+export function canonicalAgents(ids: string[], io: Io): string[] {
+  const told = new Set<string>();
+  return ids.map((id) => {
+    const canonical = canonicalAgent(id);
+    if (canonical !== id && !told.has(id)) {
+      told.add(id);
+      io.stdout(`${id} is now ${canonical}\n`);
+    }
+    return canonical;
+  });
 }
 
 export function supportedAgents(): AgentId[] {

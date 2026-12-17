@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cursor } from "../src/adapters/cursor.js";
+import { grokBuild } from "../src/adapters/grok-build.js";
 import type { Operation } from "../src/core/plan.js";
 import { makeRepo, planWith, writeFiles } from "./helpers.js";
 
@@ -10,11 +10,11 @@ const isRead = (op: Operation) =>
 
 /** The plan without the secret-file hook, hooks.json's version and the runner: every plan has them. */
 const planFor = (files: Record<string, string>) => {
-  const plan = planWith(cursor, files);
+  const plan = planWith(grokBuild, files);
   const base = (op: Operation) =>
     isRead(op) ||
     (op.kind === "merge-json" && op.key[0] === "version") ||
-    op.path === ".agents/.state/bin/hook-cursor.mjs";
+    op.path === ".agents/.state/bin/hook-grok-build.mjs";
   return { ...plan, operations: plan.operations.filter((op) => !base(op)) };
 };
 const content = (ops: Operation[], path: string) => {
@@ -22,7 +22,7 @@ const content = (ops: Operation[], path: string) => {
   return op?.kind === "write" ? op.content : undefined;
 };
 
-describe("cursor adapter", () => {
+describe("grok-build adapter", () => {
   it("copies rules as .mdc files, with globs from the layer", () => {
     const { operations } = planFor({
       ".agents/rules/general.md": "- Be clear.\n",
@@ -76,15 +76,22 @@ describe("cursor adapter", () => {
     expect(warnings).toEqual([expect.stringContaining('"db" from frontend is active')]);
   });
 
-  it("skips its plugins with a warning", () => {
-    const { operations, warnings, approvals } = planFor({
-      ".agents/plugins.yaml": "plugins:\n  cursor:\n    - name: linear\n",
-    });
-    expect(operations).toEqual([]);
-    expect(approvals).toEqual([]);
-    expect(warnings).toEqual([
-      'Plugin "linear" (.) skipped: Cursor installs plugins from its app, not from project files',
-    ]);
+  it("skips its plugins with a warning, under grok-build or the old cursor key", () => {
+    for (const key of ["grok-build", "cursor"]) {
+      const { operations, warnings, approvals } = planFor({
+        ".agents/plugins.yaml": `plugins:\n  ${key}:\n    - name: linear\n`,
+      });
+      expect(operations).toEqual([]);
+      expect(approvals).toEqual([]);
+      expect(warnings).toEqual([
+        'Plugin "linear" (.) skipped: Grok Build installs plugins from its app, not from project files',
+      ]);
+    }
+  });
+
+  it("is named for the rename", () => {
+    expect(grokBuild.id).toBe("grok-build");
+    expect(grokBuild.name).toBe("Grok Build (formerly Cursor)");
   });
 
   it("maps hooks to Cursor events through its runner", () => {
@@ -123,9 +130,9 @@ describe("cursor adapter", () => {
   });
 });
 
-describe("cursor secret files and auto-sync", () => {
+describe("grok-build secret files and auto-sync", () => {
   it("denies secret reads with a beforeReadFile hook, without approval", () => {
-    const { operations, readProtection, readProtectionFile } = planWith(cursor, {});
+    const { operations, readProtection, readProtectionFile } = planWith(grokBuild, {});
     const read = operations.filter(isRead);
     expect(read).toHaveLength(1);
     expect(read[0]).toMatchObject({ id: "agents-setup:secrets" });
@@ -139,23 +146,23 @@ describe("cursor secret files and auto-sync", () => {
     expect(readProtection).toBe("partial");
     expect(readProtectionFile).toBe(HOOKS);
     expect(operations).toContainEqual(
-      expect.objectContaining({ kind: "write", path: ".agents/.state/bin/hook-cursor.mjs" }),
+      expect.objectContaining({ kind: "write", path: ".agents/.state/bin/hook-grok-build.mjs" }),
     );
   });
 
   it("writes version 1 into a hooks file it creates, never into the user's", () => {
     const version = (ops: Operation[]) =>
       ops.filter((op) => op.kind === "merge-json" && op.path === HOOKS && op.key[0] === "version");
-    expect(version(planWith(cursor, {}).operations)).toEqual([
+    expect(version(planWith(grokBuild, {}).operations)).toEqual([
       { kind: "merge-json", path: HOOKS, key: ["version"], value: 1 },
     ]);
     const root = makeRepo({ [HOOKS]: '{ "version": 1, "hooks": {} }\n' });
-    expect(version(planWith(cursor, {}, root).operations)).toEqual([]);
+    expect(version(planWith(grokBuild, {}, root).operations)).toEqual([]);
     // Its own key stays planned on the next sync, or apply would remove it.
     writeFiles(root, {
-      ".agents/.state/cursor.json": JSON.stringify({
+      ".agents/.state/grok-build.json": JSON.stringify({
         version: 1,
-        agent: "cursor",
+        agent: "grok-build",
         scopes: ["."],
         contentHash: "x",
         files: {},
@@ -164,19 +171,19 @@ describe("cursor secret files and auto-sync", () => {
         approved: {},
       }),
     });
-    expect(version(planWith(cursor, {}, root).operations)).toHaveLength(1);
+    expect(version(planWith(grokBuild, {}, root).operations)).toHaveLength(1);
   });
 
   it("checks for layer changes when a session starts", () => {
     const root = makeRepo({});
-    const { operations } = planWith(cursor, {}, root, { autoSync: { cli: "/x/main.js" } });
+    const { operations } = planWith(grokBuild, {}, root, { autoSync: { cli: "/x/main.js" } });
     expect(operations).toContainEqual({
       kind: "merge-json-item",
       path: HOOKS,
       key: ["hooks", "sessionStart"],
       id: "agents-setup:auto-sync",
       value: {
-        command: expect.stringContaining(".agents/.state/bin/autosync-cursor.sh"),
+        command: expect.stringContaining(".agents/.state/bin/autosync-grok-build.sh"),
         timeout: 60,
       },
     });

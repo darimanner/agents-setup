@@ -3,9 +3,10 @@
 What each adapter installs, verified against each agent's docs and source in November 2026
 (Cursor and GitHub Copilot in December 2026). Details and limits:
 [Claude Code](claude-code.md), [Codex](codex.md), [OpenCode](opencode.md),
-[Hermes Agent](hermes.md), [Cursor](cursor.md), [GitHub Copilot](copilot.md).
+[Hermes Agent](hermes.md), [Grok Build](grok-build.md) (formerly Cursor),
+[GitHub Copilot](copilot.md).
 
-|             | Claude Code                                                                                              | Codex                                                | OpenCode                         | Hermes Agent                                                 | Cursor                            | GitHub Copilot                                      |
+|             | Claude Code                                                                                              | Codex                                                | OpenCode                         | Hermes Agent                                                 | Grok Build                        | GitHub Copilot                                      |
 | ----------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------- | ------------------------------------------------------------ | --------------------------------- | --------------------------------------------------- |
 | `AGENTS.md` | read while no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists at or above the launch folder | native, from the repo root down to the launch folder | native                           | native, unless a `.hermes.md` exists                         | native, nested too                | native, nested too                                  |
 | rules       | copies in `.claude/rules/`, per-folder via `paths`                                                       | `developer_instructions` in `.codex/config.toml`     | `instructions` lists the files   | none: point `AGENTS.md` at them                              | `.mdc` copies in `.cursor/rules/` | copies in `.github/instructions/`, via `applyTo`    |

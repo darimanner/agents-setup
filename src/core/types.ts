@@ -1,13 +1,20 @@
-export type AgentId = "claude-code" | "codex" | "opencode" | "hermes" | "cursor" | "copilot";
+export type AgentId = "claude-code" | "codex" | "opencode" | "hermes" | "grok-build" | "copilot";
 
 export const AGENT_IDS: readonly AgentId[] = [
   "claude-code",
   "codex",
   "opencode",
   "hermes",
-  "cursor",
+  "grok-build",
   "copilot",
 ];
+
+/** Old ids that still work on the command line and in `plugins.yaml`. */
+export const AGENT_ALIASES: Readonly<Record<string, AgentId>> = { cursor: "grok-build" };
+
+export function canonicalAgent(id: string): string {
+  return AGENT_ALIASES[id] ?? id;
+}
 
 export interface Diagnostic {
   level: "error" | "warning";

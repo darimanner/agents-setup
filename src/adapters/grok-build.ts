@@ -26,7 +26,7 @@ const EVENTS: Record<HookEvent, string> = {
  * it while agents-setup owns it; a user's own key is never claimed (it would be skipped).
  */
 function plansVersion(root: string): boolean {
-  if (readState(root, "cursor")?.merged[HOOKS]?.keys['["version"]']) return true;
+  if (readState(root, "grok-build")?.merged[HOOKS]?.keys['["version"]']) return true;
   const file = join(root, HOOKS);
   if (!existsSync(file)) return true;
   try {
@@ -85,7 +85,7 @@ function plan(ctx: AdapterContext) {
       });
       if (rule.paths?.some((p) => p.includes(","))) {
         warnings.push(
-          `Rule ${rule.file}: Cursor splits globs at commas, so a path with one breaks`,
+          `Rule ${rule.file}: Grok Build splits globs at commas, so a path with one breaks`,
         );
       }
     }
@@ -103,13 +103,13 @@ function plan(ctx: AdapterContext) {
       });
       if (server.layer !== ".") {
         warnings.push(
-          `MCP server "${server.name}" from ${server.layer} is active for the whole project: Cursor has no per-folder MCP servers`,
+          `MCP server "${server.name}" from ${server.layer} is active for the whole project: Grok Build has no per-folder MCP servers`,
         );
       }
     }
     for (const hook of content.hooks) {
       // Project hooks run from the project root, so "." finds the repo.
-      const command = runnerCommand("cursor", ".", {
+      const command = runnerCommand("grok-build", ".", {
         event: hook.event,
         layer: hook.layer,
         format: "cursor",
@@ -127,9 +127,9 @@ function plan(ctx: AdapterContext) {
       });
     }
     for (const plugin of content.plugins) {
-      if (plugin.agent !== "cursor") continue;
+      if (plugin.agent !== "grok-build") continue;
       warnings.push(
-        `Plugin "${plugin.name}" (${plugin.layer}) skipped: Cursor installs plugins from its app, not from project files`,
+        `Plugin "${plugin.name}" (${plugin.layer}) skipped: Grok Build installs plugins from its app, not from project files`,
       );
     }
   }
@@ -137,7 +137,7 @@ function plan(ctx: AdapterContext) {
   // Decided at read time, so exceptions need no per-file rules; agents-setup's own code that
   // only narrows access, so no approval. Terminal and MCP reads stay open: partial.
   const rules = ruleSet(ctx.contents);
-  const deny = runnerCommand("cursor", ".", {
+  const deny = runnerCommand("grok-build", ".", {
     event: "deny-read",
     layer: ".",
     format: "cursor",
@@ -151,12 +151,12 @@ function plan(ctx: AdapterContext) {
     value: { command: deny, timeout: 30 },
   });
   if (ctx.autoSync) {
-    operations.push(...autosyncFiles("cursor", ctx.root, ctx.autoSync.cli), {
+    operations.push(...autosyncFiles("grok-build", ctx.root, ctx.autoSync.cli), {
       kind: "merge-json-item",
       path: HOOKS,
       key: ["hooks", "sessionStart"],
       id: AUTOSYNC_ID,
-      value: { command: autosyncCommand("cursor", "."), timeout: 60 },
+      value: { command: autosyncCommand("grok-build", "."), timeout: 60 },
     });
   }
   if (plansVersion(ctx.root)) {
@@ -164,13 +164,13 @@ function plan(ctx: AdapterContext) {
   }
   operations.push({
     kind: "write",
-    path: hookRunnerPath("cursor"),
+    path: hookRunnerPath("grok-build"),
     content: HOOK_RUNNER,
     readonly: true,
   });
 
   return {
-    agent: "cursor" as const,
+    agent: "grok-build" as const,
     scopes: ctx.scopes,
     readProtection: "partial" as const,
     readProtectionFile: HOOKS,
@@ -180,4 +180,5 @@ function plan(ctx: AdapterContext) {
   };
 }
 
-export const cursor: Adapter = { id: "cursor", name: "Cursor", plan };
+/** Cursor, renamed by its owner; the desktop app still reads the `.cursor/` files. */
+export const grokBuild: Adapter = { id: "grok-build", name: "Grok Build (formerly Cursor)", plan };
