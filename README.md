@@ -163,7 +163,7 @@ source. agents-setup makes different choices:
 | ----------------------------------------- | ------------- | ------ | ------------ | ------------ | ------- | --------- | ------------ |
 | [Claude Code](docs/agents/claude-code.md) | ✓             | ✓      | ✓            | ✓            | ✓       | ✓         | hard         |
 | [Codex](docs/agents/codex.md)             | ✓             | native | ✓            | ✓            | ✓       | ✓         | hard         |
-| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓            | 1.2          | ✓       | 1.2       | partial      |
+| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓            | ✓            | ✓       | ✓         | partial      |
 | [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | with consent | with consent | by hand | 1.2       | partial      |
 | [Cursor](docs/agents/cursor.md)           | ✓             | native | ✓            | ✓            | by hand | ✓         | partial      |
 | [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓            | ✓            | ✓       | ✓         | partial      |
