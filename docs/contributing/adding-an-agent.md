@@ -30,6 +30,16 @@ explicit consent and an issue to agree on the approach first.
   project and add a warning.
 - Fingerprinted items (hooks, MCP servers, plugins) go through approval like in every
   other adapter.
+- Secret files: return the protection level and `readProtectionFile`, the file that
+  carries the deny rules. The CLI reports `none` when that file is skipped or cannot be
+  changed. The rules install without approval; only an approval with the `permissions`
+  kind (Hermes) holds them back.
+- Hooks run through the shared runner. Check how the agent reads a hook's exit code and
+  output, and set `format` in the hook spec when it differs: Cursor blocks a permission
+  hook that prints no decision, and Copilot denies a tool call on any failed `PreToolUse`
+  hook. A missing runner or `node` must let the action through.
+- Prefer a file of agents-setup's own (Copilot's `.github/hooks/agents-setup.json`) over
+  merging into a shared map that is strict or that may override other sources.
 
 ## 3. Test
 
