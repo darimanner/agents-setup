@@ -421,6 +421,27 @@ describe("install for opencode", () => {
     expect((await exec(root, ["uninstall", "--agent", "opencode"])).code).toBe(0);
     expect(existsSync(join(root, ".opencode"))).toBe(false);
   });
+
+  it("writes the plugin at once and a hook's spec only after approval", async () => {
+    const root = makeRepo({
+      ...REPO,
+      ".agents/hooks.yaml": "hooks:\n  done:\n    event: stop\n    command: echo done\n",
+    });
+    const spec = ".agents/.state/opencode-hooks/.--done.json";
+    const argv = ["install", "--agent", "opencode", "--no-auto-sync"];
+    expect((await exec(root, argv)).code).toBe(0);
+    expect(existsSync(join(root, ".opencode/plugins/agents-setup.js"))).toBe(true);
+    expect(existsSync(join(root, spec))).toBe(false);
+
+    expect((await exec(root, ["approve", "--yes"])).code).toBe(0);
+    expect(json(root, spec)).toEqual({ event: "stop", layer: ".", command: "echo done" });
+    expect(existsSync(join(root, ".agents/.state/bin/hook-opencode.mjs"))).toBe(true);
+
+    expect((await exec(root, ["uninstall", "--agent", "opencode"])).code).toBe(0);
+    expect(existsSync(join(root, ".opencode/plugins"))).toBe(false);
+    expect(existsSync(join(root, spec))).toBe(false);
+    expect(existsSync(join(root, ".agents/.state/bin/hook-opencode.mjs"))).toBe(false);
+  });
 });
 
 describe("install for hermes", () => {
