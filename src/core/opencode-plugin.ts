@@ -59,24 +59,23 @@ const toolMatches = (match, tool) => {
 function run(file, args, input) {
   return new Promise((done) => {
     let stderr = "";
-    let child;
+    // Out of file descriptors, spawn returns a child without pipes: that must pass, not block.
     try {
-      child = spawn(file, args, { cwd: root, stdio: ["pipe", "ignore", "pipe"], timeout: 60000 });
+      const child = spawn(file, args, { cwd: root, stdio: ["pipe", "ignore", "pipe"], timeout: 60000 });
+      child.on("error", () => done({ status: 0, stderr }));
+      child.stderr.on("data", (d) => {
+        stderr += d;
+      });
+      child.on("close", (status) => done({ status: status ?? 0, stderr }));
+      child.stdin.on("error", () => {});
+      child.stdin.end(input);
     } catch {
-      return done({ status: 0, stderr });
+      done({ status: 0, stderr });
     }
-    child.on("error", () => done({ status: 0, stderr }));
-    child.stderr.on("data", (d) => {
-      stderr += d;
-    });
-    child.on("close", (status) => done({ status: status ?? 0, stderr }));
-    child.stdin.on("error", () => {});
-    child.stdin.end(input);
   });
 }
 
 function handlers(directory) {
-  const specs = loadSpecs();
   const cwd = typeof directory === "string" ? directory : root;
   const stdin = (tool, args) => {
     const input = { ...(args || {}) };
@@ -84,9 +83,10 @@ function handlers(directory) {
     if (typeof input.patchText === "string") input.patch = input.patchText;
     return JSON.stringify({ tool_name: tool, tool_input: input, cwd });
   };
-  // Returns the message of the first hook that blocked (exit 2), if any.
+  // Returns the message of the first hook that blocked (exit 2), if any. The specs are read
+  // at each call, so a sync (auto-sync included) applies without restarting OpenCode.
   const each = async (event, input, tool) => {
-    for (const spec of specs) {
+    for (const spec of loadSpecs()) {
       if (spec.event !== event) continue;
       if (event === "before-tool" && !toolMatches(spec.match, tool)) continue;
       if (!existsSync(runner)) return;

@@ -54,7 +54,8 @@ OpenCode 1 calls `server`.
   blocks the session.
 - A missing runner, no `node`, a broken spec file or a hook that takes longer than 60
   seconds lets the call through.
-- New or changed hooks take effect from the next OpenCode start.
+- The plugin reads the spec files at each call, so new, changed and removed hooks take
+  effect right after a sync, without restarting OpenCode.
 
 Secret files are denied with the v1 `permission.read` key, which OpenCode 2 still reads
 and turns into ordered rules after its own defaults (checked with `opencode debug agents`

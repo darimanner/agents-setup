@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -88,6 +88,16 @@ describe("OpenCode plugin", () => {
     ).rejects.toThrow("no bash here");
     // The match is a tool-name pattern: other tools pass.
     await hooks["tool.execute.before"]({ tool: "read" }, { args: { filePath: "a" } });
+  });
+
+  it("reads the spec files at each call, so a sync applies without a restart", async () => {
+    const guard = hook("before-tool", "exit 2");
+    const { root, mod } = await load([guard]);
+    const hooks: V1Hooks = await mod.server({ directory: root, worktree: root });
+    await expect(hooks["tool.execute.before"]({ tool: "bash" }, { args: {} })).rejects.toThrow();
+    // A sync removed the hook: the running OpenCode must stop running it.
+    rmSync(join(root, opencodeHookFile(guard)));
+    await hooks["tool.execute.before"]({ tool: "bash" }, { args: {} });
   });
 
   it("v1 before-tool passes on exit codes other than 2", async () => {
@@ -199,7 +209,6 @@ describe("OpenCode plugin", () => {
     } finally {
       process.env.PATH = pathBefore;
     }
-    const { rmSync } = await import("node:fs");
     rmSync(join(root, hookRunnerPath("opencode")));
     const hooks: V1Hooks = await mod.server({ directory: root, worktree: root });
     await hooks["tool.execute.before"]({ tool: "bash" }, { args: {} });
