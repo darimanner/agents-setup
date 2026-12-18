@@ -51,13 +51,7 @@ adapter, it can use agent mode.
 - `template update`: pull a newer version of an applied template into a project.
 - A Claude Code plugin that ships the `agents-setup` skill.
 - An adapter for Antigravity (App, IDE and CLI).
-- Left over from 1.2:
-  - `validate` reports two items that land in one file (`a/b` and `a__b`, or names that
-    differ only in case), as `install` and `sync` already refuse them.
-  - In a `sync` of several agents, such a clash stops only the agent it affects.
-  - Subagent frontmatter quotes strings that YAML 1.2 reads as numbers, such as `0o17`.
-  - `uninstall --agent cursor` from 1.1.0 removes subagent files that Claude Code or
-    Copilot still share: say so in the upgrade notes or guard against it.
+- Left over from 1.2, still open:
   - OpenCode: check stop hooks in the interactive TUI (`opencode run` exits with the turn
     and never runs them) and whether a forked session with a `parentID` skips its hooks.
   - Live checks not done yet: Grok Build, OpenCode 1, and Copilot in VS Code reading
