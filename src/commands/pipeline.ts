@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { ADAPTERS } from "../adapters/index.js";
 import type { Adapter } from "../adapters/types.js";
 import { type ApplyReport, applyPlan } from "../core/apply.js";
+import { clashMessage, findClash } from "../core/clash.js";
 import { generatedPaths, updateExclude } from "../core/exclude.js";
 import { approvalItems } from "../core/fingerprint.js";
 import { contentHash } from "../core/hash.js";
@@ -19,7 +20,13 @@ import {
   statePath,
   writeState,
 } from "../core/state.js";
-import { AGENT_IDS, type AgentId, canonicalAgent } from "../core/types.js";
+import {
+  AGENT_IDS,
+  type AgentId,
+  canonicalAgent,
+  type Diagnostic,
+  type LayerContent,
+} from "../core/types.js";
 import { validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
@@ -158,18 +165,8 @@ export function prepare(
     ...(allowGlobal && { allowGlobal }),
   });
   // Layer `a/b` and layer `a__b` (or rule `b__x.md` in `a`) give the same flattened name.
-  const seen = new Set<string>();
-  for (const op of plan.operations) {
-    if (op.kind !== "write" && op.kind !== "symlink") continue;
-    // Lowercased: on macOS and Windows names that differ only in case are one file.
-    const key = op.path.toLowerCase();
-    if (seen.has(key)) {
-      throw new CommandError(
-        `Two items of the layers would be written to ${op.path}; nothing was changed. Rename one of the folders or files.`,
-      );
-    }
-    seen.add(key);
-  }
+  const clash = findClash(plan.operations);
+  if (clash !== undefined) throw new CommandError(clashMessage(clash));
   // Shown with the report, since few people run validate before install.
   plan.warnings.unshift(
     ...diagnostics.filter((d) => d.level === "warning").map((d) => `${d.file}: ${d.message}`),
@@ -183,6 +180,26 @@ export function prepare(
     autoSync: syncOn,
     allowGlobal,
   };
+}
+
+/** `validate`'s view of `prepare`'s clash check: one error per path, across every adapter. */
+export function clashDiagnostics(root: string, contents: LayerContent[]): Diagnostic[] {
+  const paths = new Set<string>();
+  for (const adapter of Object.values(ADAPTERS)) {
+    try {
+      const plan = adapter.plan({
+        root,
+        contents,
+        approvals: approvalItems(contents, adapter.id),
+        scopes: contents.map((c) => c.meta.path),
+      });
+      const path = findClash(plan.operations);
+      if (path !== undefined) paths.add(path);
+    } catch {
+      // A plan that cannot be built is reported where it is built; validate stays about layers.
+    }
+  }
+  return [...paths].map((path) => ({ level: "error", file: path, message: clashMessage(path) }));
 }
 
 export function pendingItems(plan: Plan, approved: Record<string, string>): ApprovalItem[] {
