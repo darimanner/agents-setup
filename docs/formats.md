@@ -59,14 +59,15 @@ paths: ["src/**/*.test.ts"]
 
 `paths` are globs relative to the layer directory and narrow where the rule applies inside
 the layer. Rules must sit directly in `rules/`; files in subfolders are skipped with a
-warning.
+warning. A `trigger` key, which Antigravity puts in its own rule files, is accepted and
+ignored: agents-setup sets it in the copies it writes for that agent.
 
 ## Names
 
 Rule file names, skill folders, subagent names, MCP server names and hook names end up in
 generated paths, so they use letters, digits, `.`, `_` and `-`, and start with a letter or
 digit. A nested layer's `/` becomes `__` in those paths, so `a/b` and a folder named `a__b`
-can clash; `install` and `sync` refuse two items that would land in one file.
+can clash; `validate`, `install` and `sync` refuse two items that would land in one file.
 
 ## Skills
 
@@ -118,6 +119,7 @@ there too, with a warning.
 | Claude Code, GitHub Copilot, Grok Build | `.claude/agents/<name>.md`                                              |
 | OpenCode                                | `.opencode/agents/<name>.md`, with `mode: subagent`                     |
 | Codex                                   | `.codex/agents/<name>.toml` (`developer_instructions` holds the prompt) |
+| Antigravity                             | nothing written: it reads `.agents/agents/` itself                      |
 | Hermes Agent                            | skipped with a warning: Hermes has no subagent files                    |
 
 Copilot and Grok Build also read `.claude/agents/`, so the three share one file instead of
