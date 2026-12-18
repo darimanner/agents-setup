@@ -112,7 +112,37 @@ npx agents-setup add gh:you/python-backend --dry-run
 - Then run `agents-setup sync`. New hooks, MCP servers and plugins wait for your approval
   as usual.
 
-## Coming next
+## Bring a newer version in: `template update`
 
-`template update`, to pull a newer version of an applied template into a project, is
-planned for 1.3. The manifest already records what it will need.
+```bash
+npx agents-setup template update                       # every template in the manifest
+npx agents-setup template update python-backend        # only the named ones
+npx agents-setup template update --dry-run             # show what would change, with diffs
+npx agents-setup template update python-backend --ref v2.0.0
+npx agents-setup template update --force               # replace edited files and entries too
+```
+
+- It fetches each template again from the source the manifest records and compares it with
+  what the manifest says the template wrote: a hash per file, and for `mcp.yaml`,
+  `hooks.yaml` and `plugins.yaml` a hash per entry (keys like `.agents/mcp.yaml#github`
+  under `entries:`). A file or entry that still matches is replaced; one you edited is a
+  conflict and stays as it is. A new file is written, and one the template dropped is
+  deleted when you have not touched it. Your own entries and comments in the merged files
+  stay.
+- Conflicts are listed with the reason, and `--dry-run` prints a short diff for each. The
+  exit code is 1 while any conflict is left. Run it again after you settle them; a conflict
+  is reported again each time. `--force` takes the template's version for every conflict.
+  A file you deleted is not brought back, and a conflict says so.
+- Your own `AGENTS.md` and `layer.yaml` are never replaced.
+- Which version it fetches: a source with a branch or no ref moves with the branch. A tag or
+  a commit stays where it is until you give `--ref`, which also changes the source in the
+  manifest (`--ref` needs a git source). Nothing fetches old versions: the manifest records
+  hashes, not content, so a conflict shows your file and the template's new one only.
+- Like `add`, it checks the new version first, and nothing is written when it has an error
+  (a token in plain text, a name another layer already uses) or when a path links outside
+  the repo.
+- Templates added before 1.3 have no `entries:` hashes. Their merged files are updated for
+  entries that are identical or missing, and an entry that differs is a conflict; the first
+  update writes the hashes.
+- Then run `agents-setup sync`. Changed hooks, MCP servers and plugins wait for approval
+  again.

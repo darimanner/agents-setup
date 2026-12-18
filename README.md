@@ -125,6 +125,9 @@ Or with your agent, in plain words, once it has the skill
 
 > Set up this project for me. I work on the frontend.
 
+In Claude Code the skill is also a plugin: `/plugin marketplace add darimanner/agents-setup`,
+then `/plugin install agents-setup@agents-setup`.
+
 The agent runs the CLI for you and asks you to confirm anything that would run code on your
 machine. You can also ask it to check that everything is safe to install first. Details:
 [docs/agent-mode.md](docs/agent-mode.md).
@@ -138,8 +141,10 @@ npx agents-setup init --template gh:you/your-template
 
 Then ask your agent to write the `AGENTS.md` files and fill in the layers. In a project
 that already has layers, `npx agents-setup add gh:you/your-template --into backend` merges
-a template into one of them, and `npx agents-setup template create ../your-template` turns
-a project's layers into a template. Details: [docs/templates.md](docs/templates.md).
+a template into one of them, `npx agents-setup template update` brings a newer version of
+an applied template in without losing your edits, and
+`npx agents-setup template create ../your-template` turns a project's layers into a
+template. Details: [docs/templates.md](docs/templates.md).
 
 ## Concepts
 
@@ -205,7 +210,7 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
 - Version 1: the layer format and commands are stable. A change that older releases cannot
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
-  `validate`, `skill install` and `template create`, for Claude Code, Codex, OpenCode,
+  `validate`, `skill install`, `template create` and `template update`, for Claude Code, Codex, OpenCode,
   Hermes Agent, Grok Build, GitHub Copilot and Antigravity.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).

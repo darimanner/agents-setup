@@ -33,6 +33,19 @@ alone; delete the folder to replace it or to remove the skill.
 
 Start a new session afterwards, so the agent sees the skill.
 
+## In Claude Code, as a plugin
+
+The repo is also a Claude Code plugin marketplace that ships the same skill:
+
+```text
+/plugin marketplace add darimanner/agents-setup
+/plugin install agents-setup@agents-setup
+```
+
+It needs no Node and installs nothing into your home folder by hand; Claude Code keeps it
+up to date with the plugin. The manifests pass `claude plugin validate`; the install
+itself has not been run in a live session yet.
+
 ## What you can ask
 
 - **Set up**: "Set up this project for me", with the parts of the repo you work on. The
