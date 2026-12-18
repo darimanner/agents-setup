@@ -87,7 +87,7 @@ disable-model-invocation: true
 Steps...
 ```
 
-Claude Code, Grok Build, Copilot in VS Code and OpenCode 2 honor the key: the skill is
+Claude Code, Grok Build, Copilot (CLI and VS Code) and OpenCode 2 honor the key: the skill is
 offered as a slash command and the model does not load it on its own. Codex reads its own
 setting instead, `policy.allow_implicit_invocation: false` in `agents/openai.yaml` inside
 the skill folder; add that file next to `SKILL.md` if you use Codex. Hermes documents no such
