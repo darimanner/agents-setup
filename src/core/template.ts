@@ -197,7 +197,7 @@ export interface CopyPlan {
 }
 
 /** Files that describe a layer: the project's version wins over a template's. */
-const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
+export const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
 
 /** `lstat` for a path about to be written; null when it cannot be, as under a file. */
 export function statForWrite(full: string): Stats | undefined | null {
