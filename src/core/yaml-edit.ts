@@ -148,18 +148,17 @@ class Editor {
     this.splice(pos, pos, this.markerLine(indent) + block(value, indent));
   }
 
+  /** Deletes `key`; a parent it leaves empty stays, as `{}`. The caller deletes it to prune. */
   delete(key: string[]): void {
     const pair = findPairAt(parse(this.text), key);
     if (!pair) return;
     const [start, end] = this.pairSpan(pair);
     this.splice(start, end, "");
-    // Prune parents the deletion left empty, as the JSON merge does.
-    for (let depth = key.length - 1; depth > 0; depth--) {
-      const parent = findPairAt(parse(this.text), key.slice(0, depth));
-      if (!parent || !isEmpty(parent.value)) break;
-      const [s, e] = this.pairSpan(parent);
-      this.splice(s, e, "");
-    }
+    if (key.length < 2) return;
+    const parent = findPairAt(parse(this.text), key.slice(0, -1));
+    if (!parent || !isEmpty(parent.value)) return;
+    const [s, e, indent] = this.pairSpan(parent);
+    this.splice(s, e, block({ [key.at(-2) as string]: {} }, indent));
   }
 
   items(edit: Extract<YamlEdit, { kind: "items" }>): void {

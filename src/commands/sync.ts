@@ -4,6 +4,7 @@ import type { Io } from "../io.js";
 import {
   approveAll,
   CommandError,
+  canonicalAgents,
   execute,
   installedAgents,
   loadState,
@@ -33,8 +34,8 @@ export interface SyncValues {
 }
 
 /** Agents to act on: the ones named, or every installed one. */
-export function targetAgents(repo: Repo, named: string[] | undefined): AgentId[] {
-  return (named?.length ? named : installedAgents(repo.root)) as AgentId[];
+export function targetAgents(repo: Repo, named: string[] | undefined, io: Io): AgentId[] {
+  return (named?.length ? canonicalAgents(named, io) : installedAgents(repo.root)) as AgentId[];
 }
 
 /**
@@ -54,8 +55,8 @@ export function recordedScopes(repo: Repo, agent: AgentId, io: Io, quiet: boolea
 }
 
 export async function syncCommand(values: SyncValues, cwd: string, io: Io): Promise<number> {
-  const repo = openRepo(cwd);
-  const agents = targetAgents(repo, values.agent);
+  const repo = openRepo(cwd, io);
+  const agents = targetAgents(repo, values.agent, io);
   const quiet = values.quiet === true;
   if (agents.length === 0) {
     if (!quiet) io.stdout("No agents installed. Run agents-setup install.\n");

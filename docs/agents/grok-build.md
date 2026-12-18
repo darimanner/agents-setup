@@ -1,4 +1,10 @@
-# Cursor
+# Grok Build (formerly Cursor)
+
+Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`; the old id
+`cursor` still works on the command line and in `plugins.yaml`, and the CLI says
+`cursor is now grok-build` on stderr. An install made under `cursor` moves to the new id,
+approvals kept, on the next `install`, `sync`, `approve` or `uninstall` (auto-sync runs one
+at the next session); `status` only reads, so it shows the install after that. The files stay where the editor reads them, under `.cursor/`.
 
 Verified on December 7, 2026 against the official docs, which now live at
 [docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok
@@ -9,9 +15,10 @@ Build ([rules](https://docs.grok.com/build/agents-window/rules),
 [ignore file](https://docs.grok.com/build/agents-window/reference/ignore-file)). Not
 checked live: Cursor was not installed on the test machine.
 
-The adapter targets the editor (the Agents Window). The new `grok` CLI reads other files
-and gets its own adapter later (see the [roadmap](../roadmap.md)); the legacy
-`cursor-agent` is not supported.
+The adapter targets the desktop app (the Agents Window): the `.mdc` rules and the
+`beforeReadFile` hook apply there only. The `grok` TUI reads other files (`.grok/rules/`,
+`.grok/hooks/`) and is not covered; it gets its own adapter, `grok`, later (see the
+[roadmap](../roadmap.md)). The legacy `cursor-agent` is not supported.
 
 ## What gets installed
 
@@ -50,8 +57,9 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
   `.agents/skills/` folders itself.
 - If Claude Code is installed too, its links in `.claude/skills/` are another folder
   Cursor reads, so a skill may be listed twice.
-- A glob in a rule's `paths` that contains a comma breaks, since Cursor splits `globs` at
-  commas. The CLI warns.
+- Grok Build splits `globs` at commas, so a brace choice like `src/**/*.{ts,tsx}` is
+  written out as `src/**/*.ts,src/**/*.tsx`. Any other comma in a glob breaks it; the CLI
+  warns.
 - Every file read starts Node for the hook. Not measured on a large repo.
 - Cursor blocks a permission hook whose output is not a decision, so the runner always
   prints one, and so does the hook command when the runner is missing. A `before-tool`

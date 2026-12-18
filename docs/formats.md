@@ -112,7 +112,9 @@ hooks:
 ```
 
 Each adapter maps the events to the agent's own names. An event the agent does not support
-is skipped with a warning; it is never approximated silently.
+is skipped with a warning; it is never approximated silently. A `before-tool` match is a
+regular expression over the tool name (`Read|Write`); `validate` rejects one that does not
+compile.
 
 ## Plugins
 

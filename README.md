@@ -9,8 +9,8 @@
 hooks and plugins with your team through one folder in the repo, scoped to the parts of
 the codebase they belong to.
 
-> **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent, Cursor and GitHub
-> Copilot work today, with the CLI or in agent mode. See [Status](#status).
+> **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly
+> Cursor) and GitHub Copilot work today, with the CLI or in agent mode. See [Status](#status).
 
 ## Why
 
@@ -61,7 +61,7 @@ claude-code: scopes ., frontend
 
 The backend hook is left out, `.env` files and keys are denied to the agent, the MCP server
 waits until they approve it, and none of the written files shows up in `git status`. A
-teammate on Cursor or Codex runs the same command with their agent and gets `.cursor/` or
+teammate on Grok Build or Codex runs the same command with their agent and gets `.cursor/` or
 `.codex/config.toml` from the same layers.
 
 ## How it works
@@ -165,7 +165,7 @@ source. agents-setup makes different choices:
 | [Codex](docs/agents/codex.md)             | ✓             | native | ✓            | ✓            | ✓       | ✓            | hard         |
 | [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓            | ✓            | ✓       | ✓            | partial      |
 | [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | with consent | with consent | by hand | with consent | partial      |
-| [Cursor](docs/agents/cursor.md)           | ✓             | native | ✓            | ✓            | by hand | ✓            | partial      |
+| [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓            | ✓            | by hand | ✓            | partial      |
 | [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓            | ✓            | ✓       | ✓            | partial      |
 
 - **native**: the agent reads `.agents/skills/` itself, nothing is written.
@@ -184,7 +184,7 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
   `validate`, `skill install` and `template create`, for Claude Code, Codex, OpenCode,
-  Hermes Agent, Cursor and GitHub Copilot.
+  Hermes Agent, Grok Build and GitHub Copilot.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

@@ -22,8 +22,8 @@ export async function uninstallCommand(
   cwd: string,
   io: Io,
 ): Promise<number> {
-  const repo = openRepo(cwd);
-  const agents = targetAgents(repo, values.agent);
+  const repo = openRepo(cwd, io);
+  const agents = targetAgents(repo, values.agent, io);
   if (agents.length === 0) {
     io.stdout("No agents installed.\n");
     return 0;

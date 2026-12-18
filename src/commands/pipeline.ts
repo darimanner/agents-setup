@@ -13,11 +13,12 @@ import { findRepoRoot, listRepoFiles, listTrackedFiles } from "../core/repo.js";
 import {
   type AgentState,
   InvalidStateError,
+  migrateLegacyState,
   readState,
   statePath,
   writeState,
 } from "../core/state.js";
-import { AGENT_IDS, type AgentId } from "../core/types.js";
+import { AGENT_IDS, type AgentId, canonicalAgent } from "../core/types.js";
 import { validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
@@ -31,7 +32,7 @@ export interface Repo {
   layers: string[];
 }
 
-export function openRepo(cwd: string): Repo {
+export function openRepo(cwd: string, io: Io): Repo {
   const root = findRepoRoot(cwd);
   // Committed state came from someone else's machine: its approvals and scripts are not yours.
   const committed = [...listTrackedFiles(root)].filter((f) =>
@@ -47,8 +48,24 @@ export function openRepo(cwd: string): Repo {
       ].join("\n"),
     );
   }
+  const warning = migrateLegacyState(root);
+  // stderr: `--json` output and quiet hook runs must stay clean.
+  if (warning) io.stderr(`warning: ${warning}\n`);
   const files = listRepoFiles(root);
   return { root, files, layers: discoverLayers(files) };
+}
+
+/** Agent ids as given, old ids replaced; each old id is named once. */
+export function canonicalAgents(ids: string[], io: Io): string[] {
+  const told = new Set<string>();
+  return ids.map((id) => {
+    const canonical = canonicalAgent(id);
+    if (canonical !== id && !told.has(id)) {
+      told.add(id);
+      io.stderr(`${id} is now ${canonical}\n`);
+    }
+    return canonical;
+  });
 }
 
 export function supportedAgents(): AgentId[] {

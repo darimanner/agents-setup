@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -94,7 +95,7 @@ describe("install", () => {
     const result = await exec(root, ["install"], ["", "frontend", "y"]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(
-      "Agent (claude-code, codex, opencode, hermes, cursor, copilot) [claude-code]",
+      "Agent (claude-code, codex, opencode, hermes, grok-build, copilot) [claude-code]",
     );
     expect(result.stdout).toContain("Which parts do you work on? (frontend, all");
     expect(existsSync(join(root, ".claude/rules/agents-setup/frontend__react.md"))).toBe(true);
@@ -544,11 +545,20 @@ describe("install for codex", () => {
   });
 });
 
-describe("cursor", () => {
+describe("grok-build", () => {
   it("writes .cursor files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo(REPO);
+    // The old id still works, says so once, and records the new one.
     const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
     expect(install.code).toBe(0);
+    expect(install.stderr.split("cursor is now grok-build").length).toBe(2);
+    expect(install.stdout).not.toContain("cursor is now");
+    // Agent mode parses this output, so notes and warnings stay out of it.
+    const list = await exec(root, ["approve", "--list", "--json", "--agent", "cursor"]);
+    expect(() => JSON.parse(list.stdout)).not.toThrow();
+    expect(list.stderr).toContain("cursor is now grok-build");
+    expect(existsSync(join(root, ".agents/.state/grok-build.json"))).toBe(true);
+    expect(existsSync(join(root, ".agents/.state/cursor.json"))).toBe(false);
     expect(install.stdout).toContain("  secret files: partial\n");
     const hooks = json(root, ".cursor/hooks.json");
     expect(hooks.version).toBe(1);
@@ -568,22 +578,52 @@ describe("cursor", () => {
     expect(existsSync(join(root, ".cursor"))).toBe(false);
   });
 
+  it("moves a 1.1 install made under cursor to grok-build on the next sync", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "grok-build", "--yes", "--no-auto-sync"]);
+    // What 1.1 left: the state and the runner under the cursor id.
+    const dir = join(root, ".agents/.state");
+    const state = json(root, ".agents/.state/grok-build.json");
+    const runner = state.files[".agents/.state/bin/hook-grok-build.mjs"];
+    delete state.files[".agents/.state/bin/hook-grok-build.mjs"];
+    state.files[".agents/.state/bin/hook-cursor.mjs"] = runner;
+    writeFiles(root, {
+      ".agents/.state/cursor.json": JSON.stringify({ ...state, agent: "cursor" }),
+    });
+    rmSync(join(dir, "grok-build.json"));
+    renameSync(join(dir, "bin/hook-grok-build.mjs"), join(dir, "bin/hook-cursor.mjs"));
+
+    const sync = await exec(root, ["sync"]);
+    expect(sync.code).toBe(0);
+    expect(existsSync(join(dir, "cursor.json"))).toBe(false);
+    // Both state files: the warning goes to stderr, so --json output still parses.
+    writeFiles(root, { ".agents/.state/cursor.json": "{}" });
+    const both = await exec(root, ["approve", "--list", "--json"]);
+    expect(() => JSON.parse(both.stdout)).not.toThrow();
+    expect(both.stderr).toContain("both exist");
+    rmSync(join(dir, "cursor.json"));
+    expect(existsSync(join(dir, "bin/hook-cursor.mjs"))).toBe(false);
+    expect(existsSync(join(dir, "bin/hook-grok-build.mjs"))).toBe(true);
+    expect(JSON.stringify(json(root, ".cursor/hooks.json"))).toContain("hook-grok-build.mjs");
+    expect((await exec(root, ["approve", "--list"])).stdout).toBe("Nothing waits for approval.\n");
+  });
+
   it("merges into the user's hooks.json and leaves their keys", async () => {
     const root = makeRepo(REPO);
     const mine = '{ "version": 1, "hooks": { "stop": [{ "command": "./mine.sh" }] } }\n';
     writeFiles(root, { ".cursor/hooks.json": mine });
-    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
     expect(install.stdout).toContain("  secret files: partial\n");
     expect(install.stdout).toContain(" 0 skipped");
     expect(json(root, ".cursor/hooks.json").hooks.beforeReadFile).toHaveLength(1);
-    await exec(root, ["uninstall", "--agent", "cursor"]);
+    await exec(root, ["uninstall", "--agent", "grok-build"]);
     expect(json(root, ".cursor/hooks.json")).toEqual(JSON.parse(mine));
   });
 
   it("leaves a committed hooks.json alone and says secret files are not denied", async () => {
     const root = makeRepo({ ...REPO, ".cursor/hooks.json": '{ "version": 1, "hooks": {} }\n' });
     execFileSync("git", ["add", ".cursor/hooks.json"], { cwd: root });
-    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
     expect(install.stdout).toContain("  secret files: none\n");
     expect(install.stdout).toContain(
       "warning: .cursor/hooks.json was skipped, so secret files are not denied",
@@ -609,6 +649,17 @@ describe("copilot", () => {
     expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
     expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
     expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
+    expect(realpathSync(join(root, ".github/skills/ui"))).toBe(
+      realpathSync(join(root, "frontend/.agents/skills/ui")),
+    );
+    expect(
+      Object.values(json(root, HOOKS).hooks)
+        .flat()
+        .map((entry) => Object.keys(entry as object).sort()),
+    ).toEqual([
+      ["bash", "matcher", "timeoutSec", "type"],
+      ["bash", "timeoutSec", "type"],
+    ]);
     expect(
       existsSync(join(root, ".github/instructions/agents-setup/frontend__react.instructions.md")),
     ).toBe(true);

@@ -179,7 +179,7 @@ describe("hook runner", () => {
   });
 
   it("answers Cursor's beforeReadFile with a decision either way", () => {
-    const runner = hookRunnerPath("cursor");
+    const runner = hookRunnerPath("grok-build");
     const root = setup({}, runner);
     const spec: HookSpec = {
       event: "deny-read",
@@ -189,7 +189,7 @@ describe("hook runner", () => {
       allow: ["**/.env.example"],
     };
     const read = (rel: string) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
         cwd: root,
         input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, rel) }),
         encoding: "utf8",
@@ -205,12 +205,12 @@ describe("hook runner", () => {
   });
 
   it("denies a secret file that links outside the repo", () => {
-    const runner = hookRunnerPath("cursor");
+    const runner = hookRunnerPath("grok-build");
     const root = setup({}, runner);
     const outside = makeRepo({ "proj.env": "x\n" });
     symlinkSync(join(outside, "proj.env"), join(root, ".env"));
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
-    const result = spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
       cwd: root,
       input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, ".env") }),
       encoding: "utf8",
@@ -221,13 +221,13 @@ describe("hook runner", () => {
   it("always gives Cursor a decision: no runner, bad input, a command that prints text", () => {
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
     const cursor = (root: string, s: HookSpec, input: string) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", s)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", s)], {
         cwd: root,
         input,
         encoding: "utf8",
       }).stdout;
     expect(JSON.parse(cursor(makeRepo({}), spec, "{}"))).toEqual({ permission: "allow" });
-    const root = setup({}, hookRunnerPath("cursor"));
+    const root = setup({}, hookRunnerPath("grok-build"));
     expect(JSON.parse(cursor(root, spec, "not json"))).toEqual({ permission: "allow" });
     const tool: HookSpec = {
       event: "before-tool",
@@ -301,14 +301,14 @@ describe("hook runner", () => {
   });
 
   it("lets the action through when node is not on PATH", () => {
-    const root = setup({}, hookRunnerPath("cursor"));
+    const root = setup({}, hookRunnerPath("grok-build"));
     const bin = mkdtempSync(join(tmpdir(), "bin-"));
     symlinkSync(
       execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(),
       join(bin, "git"),
     );
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
-    const result = spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
       cwd: root,
       input: JSON.stringify({ file_path: join(root, ".env") }),
       env: { PATH: bin },
@@ -318,14 +318,14 @@ describe("hook runner", () => {
   });
 
   it("formats the file Cursor edited", () => {
-    const root = setup({ "a.py": "" }, hookRunnerPath("cursor"));
+    const root = setup({ "a.py": "" }, hookRunnerPath("grok-build"));
     const spec: HookSpec = {
       event: "after-edit",
       layer: ".",
       match: "*.py",
       command: "echo {file} > out.txt",
     };
-    spawnSync("/bin/sh", ["-c", runnerCommand("cursor", ".", spec)], {
+    spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
       cwd: root,
       input: JSON.stringify({ hook_event_name: "afterFileEdit", file_path: join(root, "a.py") }),
       encoding: "utf8",

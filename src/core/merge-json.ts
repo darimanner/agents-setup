@@ -29,18 +29,22 @@ const NOT_OURS = "exists and was not created by agents-setup";
 
 const hashValue = (value: unknown) => sha256(stableStringify(value));
 
-/** The object holding `key`'s last segment; undefined if a segment is not an object. */
+/**
+ * The object holding `key`'s last segment; undefined if a segment is not an object. With
+ * `created`, missing parents are made and their keys added to it.
+ */
 function parentOf(
   doc: Record<string, unknown>,
   key: string[],
-  create: boolean,
+  created?: Set<string>,
 ): Record<string, unknown> | undefined {
   let node: Record<string, unknown> = doc;
-  for (const segment of key.slice(0, -1)) {
+  for (const [i, segment] of key.slice(0, -1).entries()) {
     const next = node[segment];
-    if (next === undefined && create) {
+    if (next === undefined && created) {
       node[segment] = {};
       node = node[segment] as Record<string, unknown>;
+      created.add(JSON.stringify(key.slice(0, i + 1)));
     } else if (isRecord(next)) {
       node = next;
     } else {
@@ -50,19 +54,28 @@ function parentOf(
   return node;
 }
 
-/** Deletes `key` and then every parent object it leaves empty. */
-function deleteAndPrune(doc: Record<string, unknown>, key: string[]): void {
+/**
+ * Deletes `key` and then each parent it leaves empty that `prunable` allows. Returns the
+ * outermost key deleted, so a text edit can remove the same span.
+ */
+function deleteAndPrune(
+  doc: Record<string, unknown>,
+  key: string[],
+  prunable: (parent: string[]) => boolean,
+): string[] {
+  let removed = key;
   for (let depth = key.length; depth > 0; depth--) {
-    const parent = parentOf(doc, key.slice(0, depth), false);
+    const path = key.slice(0, depth);
+    const parent = parentOf(doc, path);
     const leaf = key[depth - 1] as string;
-    if (!parent) return;
+    if (!parent) break;
     const value = parent[leaf];
-    if (depth === key.length || (isRecord(value) && Object.keys(value).length === 0)) {
-      delete parent[leaf];
-    } else {
-      return;
-    }
+    const empty = isRecord(value) && Object.keys(value).length === 0;
+    if (depth !== key.length && !(empty && prunable(path))) break;
+    delete parent[leaf];
+    removed = path;
   }
+  return removed;
 }
 
 function label(path: string, key: string[]): string {
@@ -148,6 +161,14 @@ export function applyMergedFile(
   };
   const edits: YamlEdit[] = [];
   let changed = false;
+  const parents = new Set(prev?.parents);
+  // A state from 1.1 did not record its parents: prune every emptied one, as 1.1 did.
+  const legacy = prev !== undefined && prev.parents === undefined;
+  const prunable = (parent: string[]) => legacy || parents.has(JSON.stringify(parent));
+  const remove = (key: string[]) => {
+    edits.push({ kind: "delete", key: deleteAndPrune(doc, key, prunable) });
+    changed = true;
+  };
   let backedUp = false;
   const backupOnce = () => {
     if (stat && !backedUp) ctx.backup(path, abs);
@@ -170,7 +191,7 @@ export function applyMergedFile(
     const prevHash = prev?.keys[kj];
     const next = hashValue(op.value);
     const leaf = op.key.at(-1) as string;
-    const parent = parentOf(doc, op.key, false);
+    const parent = parentOf(doc, op.key);
     if (parent && Object.hasOwn(parent, leaf)) {
       const current = hashValue(parent[leaf]);
       if (prevHash === undefined) {
@@ -190,7 +211,7 @@ export function applyMergedFile(
         continue;
       }
     }
-    const target = parentOf(doc, op.key, true);
+    const target = parentOf(doc, op.key, parents);
     if (!target) {
       ctx.error(`${path}: ${op.key.join(".")} conflicts with an existing value; left untouched`);
       continue;
@@ -203,13 +224,11 @@ export function applyMergedFile(
   for (const [kj, hash] of Object.entries(prev?.keys ?? {})) {
     if (plannedKeys.has(kj)) continue;
     const key = JSON.parse(kj) as string[];
-    const parent = parentOf(doc, key, false);
+    const parent = parentOf(doc, key);
     const leaf = key.at(-1) as string;
     if (!parent || !Object.hasOwn(parent, leaf)) continue;
     if (hashValue(parent[leaf]) === hash) {
-      deleteAndPrune(doc, key);
-      edits.push({ kind: "delete", key });
-      changed = true;
+      remove(key);
     } else {
       ctx.skip(label(path, key), "modified since last sync; kept");
     }
@@ -233,7 +252,7 @@ export function applyMergedFile(
         .map((op) => (op as ItemOp).id),
     );
     const prevOwned = prev?.items[kj] ?? {};
-    const parent = parentOf(doc, key, false);
+    const parent = parentOf(doc, key);
     const existing = parent?.[leaf];
     if (existing !== undefined && !Array.isArray(existing)) {
       ctx.error(`${path}: ${key.join(".")} is not a list; left untouched`);
@@ -285,12 +304,9 @@ export function applyMergedFile(
     const final = working.filter((_, i) => !removeAt.has(i));
     const onlyOursRemoved = final.length === 0 && (existing?.length ?? 0) === removeAt.size;
     if (final.length === 0 && (existing === undefined || onlyOursRemoved)) {
-      if (existing !== undefined) {
-        deleteAndPrune(doc, key);
-        edits.push({ kind: "delete", key });
-      }
+      if (existing !== undefined) remove(key);
     } else {
-      const target = parentOf(doc, key, true);
+      const target = parentOf(doc, key, parents);
       if (!target) {
         ctx.error(`${path}: ${key.join(".")} conflicts with an existing value; left untouched`);
         continue;
@@ -334,6 +350,12 @@ export function applyMergedFile(
       ctx.write(abs, `${text}${finalNewline ? "\n" : ""}`);
       ctx.written(path);
     }
+  }
+  if (!legacy) {
+    record.parents = [...parents].filter((kj) => {
+      const key = JSON.parse(kj) as string[];
+      return isRecord(parentOf(doc, key)?.[key.at(-1) as string]);
+    });
   }
   const owns = Object.keys(record.keys).length > 0 || Object.keys(record.items).length > 0;
   return owns ? record : undefined;

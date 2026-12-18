@@ -31,7 +31,7 @@ const SKILLS_DIR: Record<AgentId, () => string> = {
   // OpenCode also reads ~/.agents/skills, so one copy serves Codex and OpenCode.
   opencode: () => join(homedir(), ".agents", "skills"),
   hermes: () => join(process.env.HERMES_HOME ?? join(homedir(), ".hermes"), "skills"),
-  cursor: () => join(homedir(), ".agents", "skills"),
+  "grok-build": () => join(homedir(), ".agents", "skills"),
   copilot: () => join(homedir(), ".agents", "skills"),
 };
 
