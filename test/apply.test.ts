@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type ApplyOptions, applyPlan, UnsafePathError } from "../src/core/apply.js";
 import type { ApprovalItem, Operation, Plan } from "../src/core/plan.js";
+import { sha256 } from "../src/core/stable.js";
 import { makeRepo, writeFiles } from "./helpers.js";
 
 function plan(operations: Operation[], approvals: ApprovalItem[] = []): Plan {
@@ -181,6 +182,82 @@ describe("applyPlan files", () => {
     expect(read(root, "a.md")).toBe("edited");
     expect(report.skipped).toEqual([{ path: "a.md", reason: "modified since last sync; kept" }]);
     expect(state.files).toEqual({});
+  });
+});
+
+describe("applyPlan co-owned files", () => {
+  const PATH = ".claude/agents/reviewer.md";
+  const coOwned = (...contents: string[]) => new Map([[PATH, new Set(contents.map(sha256))]]);
+
+  it("adopts a file another agent wrote with the same bytes", () => {
+    const root = makeRepo({ [PATH]: "v1\n" });
+    const { state, report } = applyPlan(
+      root,
+      plan([write(PATH, "v1\n")]),
+      undefined,
+      options({ coOwned: coOwned("v1\n") }),
+    );
+    expect(report.written).toEqual([]);
+    expect(report.skipped).toEqual([]);
+    expect(state.files[PATH]).toEqual({ hash: sha256("v1\n") });
+  });
+
+  it("updates a co-owned file left unmodified", () => {
+    const root = makeRepo({ [PATH]: "v1\n" });
+    const { state, report } = applyPlan(
+      root,
+      plan([write(PATH, "v2\n")]),
+      undefined,
+      options({ coOwned: coOwned("v1\n") }),
+    );
+    expect(read(root, PATH)).toBe("v2\n");
+    expect(report.written).toEqual([PATH]);
+    expect(state.files[PATH]).toEqual({ hash: sha256("v2\n") });
+  });
+
+  it("refuses a co-owned path the user edited", () => {
+    const root = makeRepo({ [PATH]: "mine\n" });
+    const op = plan([write(PATH, "v2\n")]);
+    const kept = applyPlan(root, op, undefined, options({ coOwned: coOwned("v1\n") }));
+    expect(read(root, PATH)).toBe("mine\n");
+    expect(kept.report.skipped).toEqual([{ path: PATH, reason: "modified since last sync" }]);
+    const forced = applyPlan(
+      root,
+      op,
+      undefined,
+      options({ coOwned: coOwned("v1\n"), force: true }),
+    );
+    expect(read(root, PATH)).toBe("v2\n");
+    expect(forced.report.written).toEqual([PATH]);
+    expect(listAll(root).some((p) => p.includes("backup") && p.endsWith("reviewer.md"))).toBe(true);
+  });
+
+  it("keeps a co-owned file when no longer planned", () => {
+    const root = makeRepo({});
+    const first = applyPlan(root, plan([write(PATH, "v1\n")]), undefined, options());
+    const { state, report } = applyPlan(
+      root,
+      plan([]),
+      first.state,
+      options({ coOwned: coOwned("v1\n") }),
+    );
+    expect(read(root, PATH)).toBe("v1\n");
+    expect(report.removed).toEqual([]);
+    expect(state.files[PATH]).toBeUndefined();
+  });
+
+  it("still refuses a user's own file", () => {
+    const root = makeRepo({ [PATH]: "mine\n" });
+    const { report } = applyPlan(
+      root,
+      plan([write(PATH, "v1\n")]),
+      undefined,
+      options({ coOwned: new Map([["other.md", new Set([sha256("mine\n")])]]) }),
+    );
+    expect(read(root, PATH)).toBe("mine\n");
+    expect(report.skipped).toEqual([
+      { path: PATH, reason: "exists and was not created by agents-setup" },
+    ]);
   });
 });
 

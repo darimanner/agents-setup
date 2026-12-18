@@ -30,6 +30,8 @@ export interface ApplyOptions {
   contentHash: string;
   /** Absolute files outside the repo the adapter may merge into (Hermes' global config). */
   external?: string[];
+  /** Path -> hashes other agents' states record for it: a file several agents write. */
+  coOwned?: Map<string, Set<string>>;
 }
 
 export interface ApplyReport {
@@ -235,15 +237,17 @@ export function applyPlan(
       return;
     }
     if (stat) {
-      if (prev === undefined) {
+      const others = options.coOwned?.get(path);
+      if (prev === undefined && others === undefined) {
         skip(path, NOT_OURS);
         return;
       }
       const current = hashFile(abs);
-      if (current !== prev) {
+      // Another agent writing the same file is not a user edit.
+      if (current !== prev && !others?.has(current)) {
         if (!options.force) {
           skip(path, "modified since last sync");
-          state.files[path] = { hash: prev };
+          if (prev !== undefined) state.files[path] = { hash: prev };
           return;
         }
         writer.backup(path, abs);
@@ -318,7 +322,8 @@ export function applyPlan(
 
   const planned = new Set(plan.operations.map((op) => op.path));
   for (const [path, { hash }] of Object.entries(previous?.files ?? {})) {
-    if (planned.has(path)) continue;
+    // Another agent still writes it: leave it to the last one.
+    if (planned.has(path) || options.coOwned?.has(path)) continue;
     const abs = safe(path);
     if (!abs) continue;
     const stat = lstatOrUndefined(abs);
