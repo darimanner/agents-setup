@@ -108,8 +108,8 @@ You review the staged diff. Report bugs with file and line; ignore style.
 
 `name` (equal to the file name without `.md`) and `description` are required; the body is
 the subagent's prompt. Other keys, such as `model` or `tools`, warn and are not carried:
-they differ between agents. The same name in two selected layers is an error, since each
-agent has one project-level place for subagents. A subagent from a nested layer is written
+they differ between agents. The same name in two layers is an error, even when only one of
+them is in an agent's scopes, since each agent has one project-level place for subagents. A subagent from a nested layer is written
 there too, with a warning.
 
 | Agent                                   | Written to                                                              |

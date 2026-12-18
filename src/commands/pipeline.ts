@@ -136,7 +136,10 @@ export function prepare(
     throw error;
   }
   const { contents, diagnostics } = loadLayers(repo.root, repo.files, scopes);
-  diagnostics.push(...validateLayers(contents));
+  // Agents installed with other scopes write the same subagent files, so they would flip them.
+  const unselected = repo.layers.filter((l) => !scopes.includes(l));
+  const outside = loadLayers(repo.root, repo.files, unselected).contents.flatMap((c) => c.agents);
+  diagnostics.push(...validateLayers(contents, outside));
   const errors = diagnostics.filter((d) => d.level === "error");
   if (errors.length > 0) {
     const lines = errors.map((d) => `  ${d.file}: ${d.message}`).join("\n");

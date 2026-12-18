@@ -732,4 +732,24 @@ describe("a subagent shared by several agents", () => {
     for (const agent of SHARED) await exec(root, ["uninstall", "--agent", agent]);
     expect(readFileSync(join(root, AGENT), "utf8")).toBe(mine);
   });
+
+  it("refuses a name that a layer outside the selected scopes also defines", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "api/.agents/agents/reviewer.md": "---\nname: reviewer\ndescription: API\n---\nAPI.\n",
+      "web/.agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Web\n---\nWeb.\n",
+    });
+    const install = await exec(root, [
+      "install",
+      "--agent",
+      "claude-code",
+      "--scope",
+      "api",
+      "--yes",
+      "--no-auto-sync",
+    ]);
+    expect(install.code).not.toBe(0);
+    expect(install.stderr).toContain('Subagent "reviewer"');
+    expect(existsSync(join(root, AGENT))).toBe(false);
+  });
 });

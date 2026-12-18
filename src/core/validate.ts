@@ -1,6 +1,6 @@
 import { error } from "./formats/common.js";
 import { stableStringify } from "./stable.js";
-import type { Diagnostic, LayerContent } from "./types.js";
+import type { Diagnostic, LayerContent, Subagent } from "./types.js";
 
 interface Named {
   layer: string;
@@ -28,8 +28,11 @@ function conflicts(kind: string, items: Named[]): Diagnostic[] {
   return out;
 }
 
-/** Checks that span layers: names that must be unique unless defined identically. */
-export function validateLayers(contents: LayerContent[]): Diagnostic[] {
+/**
+ * Checks that span layers: names that must be unique unless defined identically.
+ * `outside` holds subagents of layers not selected, which still share the one output folder.
+ */
+export function validateLayers(contents: LayerContent[], outside: Subagent[] = []): Diagnostic[] {
   const skills = contents.flatMap((c) =>
     c.skills.map((s) => ({
       layer: s.layer,
@@ -49,7 +52,7 @@ export function validateLayers(contents: LayerContent[]): Diagnostic[] {
   // A subagent is written to one project-level file, so even identical ones would clash.
   const agents = new Map<string, string>();
   const duplicates: Diagnostic[] = [];
-  for (const agent of contents.flatMap((c) => c.agents)) {
+  for (const agent of [...contents.flatMap((c) => c.agents), ...outside]) {
     const first = agents.get(agent.name);
     if (first === undefined) agents.set(agent.name, agent.layer);
     else {
