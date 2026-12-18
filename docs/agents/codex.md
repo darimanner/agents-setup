@@ -5,7 +5,9 @@ Verified on November 10, 2026 against the official Codex docs
 [config](https://developers.openai.com/codex/config-basic),
 [skills](https://developers.openai.com/codex/skills), [MCP](https://developers.openai.com/codex/mcp),
 [hooks](https://developers.openai.com/codex/hooks)) and the Codex source, release 0.167.0.
-Needs Codex 0.129 or newer for hooks.
+Needs Codex 0.129 or newer for hooks. Subagents were checked live with Codex 0.177.4 on
+December 18, 2026: both custom agents of a demo repo, one named with a `-`, were offered
+and ran with their instructions.
 
 ## What gets installed
 
