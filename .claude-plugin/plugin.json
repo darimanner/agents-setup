@@ -1,0 +1,11 @@
+{
+  "name": "agents-setup",
+  "version": "1.2.0",
+  "description": "One agent-neutral config for every coding agent: rules, skills, MCP servers, hooks and plugins, scoped per folder",
+  "author": {
+    "name": "Kostiantyn Durlov"
+  },
+  "homepage": "https://github.com/darimanner/agents-setup#readme",
+  "repository": "https://github.com/darimanner/agents-setup",
+  "license": "MIT"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "agents-setup",
+  "description": "The agents-setup skill for Claude Code",
+  "owner": {
+    "name": "Kostiantyn Durlov"
+  },
+  "plugins": [
+    {
+      "name": "agents-setup",
+      "source": "./",
+      "description": "The agents-setup skill: your agent sets up one agent-neutral config for every coding agent in a project"
+    }
+  ]
+}
