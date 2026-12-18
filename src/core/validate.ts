@@ -1,4 +1,6 @@
-import { error } from "./formats/common.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { error, isRecord } from "./formats/common.js";
 import { stableStringify } from "./stable.js";
 import type { Diagnostic, LayerContent, Subagent } from "./types.js";
 
@@ -26,6 +28,28 @@ function conflicts(kind: string, items: Named[]): Diagnostic[] {
     }
   }
   return out;
+}
+
+const ANTIGRAVITY_JSON = [".agents/rules.json", ".agents/mcp_config.json", ".agents/hooks.json"];
+
+/**
+ * A team's own Antigravity config file that git tracks is never written by agents-setup, but
+ * Antigravity reads it: when it is not a JSON object, the agent's setup is broken for everyone.
+ */
+export function trackedJsonDiagnostics(root: string, tracked: Set<string>): Diagnostic[] {
+  return ANTIGRAVITY_JSON.filter((file) => tracked.has(file)).flatMap((file) => {
+    try {
+      if (isRecord(JSON.parse(readFileSync(join(root, file), "utf8")))) return [];
+    } catch {
+      // Unreadable or malformed: reported below like any other non-object.
+    }
+    return [
+      error(
+        file,
+        "Antigravity reads this tracked file and it is not valid JSON; fix it before installing",
+      ),
+    ];
+  });
 }
 
 /**

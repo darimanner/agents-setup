@@ -27,7 +27,7 @@ import {
   type Diagnostic,
   type LayerContent,
 } from "../core/types.js";
-import { validateLayers } from "../core/validate.js";
+import { trackedJsonDiagnostics, validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
 
@@ -149,6 +149,9 @@ export function prepare(
   const unselected = repo.layers.filter((l) => !scopes.includes(l));
   const outside = loadLayers(repo.root, repo.files, unselected).contents.flatMap((c) => c.agents);
   diagnostics.push(...validateLayers(contents, outside));
+  if (agent === "antigravity") {
+    diagnostics.push(...trackedJsonDiagnostics(repo.root, listTrackedFiles(repo.root)));
+  }
   const errors = diagnostics.filter((d) => d.level === "error");
   if (errors.length > 0) {
     const lines = errors.map((d) => `  ${d.file}: ${d.message}`).join("\n");

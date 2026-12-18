@@ -1,7 +1,7 @@
 import { discoverLayers } from "../core/layers.js";
 import { loadLayers } from "../core/load.js";
-import { findRepoRoot, listRepoFiles } from "../core/repo.js";
-import { validateLayers } from "../core/validate.js";
+import { findRepoRoot, listRepoFiles, listTrackedFiles } from "../core/repo.js";
+import { trackedJsonDiagnostics, validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
 import { clashDiagnostics } from "./pipeline.js";
@@ -11,7 +11,11 @@ export async function validateCommand(cwd: string, io: Io): Promise<number> {
   const files = listRepoFiles(root);
   const layers = discoverLayers(files);
   const { contents, diagnostics } = loadLayers(root, files, layers);
-  diagnostics.push(...validateLayers(contents), ...clashDiagnostics(root, contents));
+  diagnostics.push(
+    ...validateLayers(contents),
+    ...clashDiagnostics(root, contents),
+    ...trackedJsonDiagnostics(root, listTrackedFiles(root)),
+  );
 
   for (const d of diagnostics) io.stdout(`${d.file}: ${d.level}: ${d.message}\n`);
   const errors = diagnostics.filter((d) => d.level === "error").length;
