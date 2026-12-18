@@ -42,6 +42,8 @@ export interface UpdatePlan {
   entries: Record<string, string>;
   /** Project paths that already match the new version. */
   unchanged: string[];
+  /** `files` and `entries` as they are once `--force` has applied the conflicts' force actions. */
+  forced: { files: Record<string, string>; entries: Record<string, string> };
 }
 
 type Found = { kind: "absent" } | { kind: "file"; data: Buffer } | { kind: "other" };
@@ -60,7 +62,14 @@ function find(full: string): Found {
  * path whose parent folder links outside the project.
  */
 export function planUpdate(root: string, recorded: RecordedTemplate, next: Template): UpdatePlan {
-  const plan: UpdatePlan = { actions: [], conflicts: [], files: {}, entries: {}, unchanged: [] };
+  const plan: UpdatePlan = {
+    actions: [],
+    conflicts: [],
+    files: {},
+    entries: {},
+    unchanged: [],
+    forced: { files: {}, entries: {} },
+  };
   const prefix = layerPrefix(recorded.into ?? ".");
 
   /** A mergeable file the project has: its entries are compared one by one, not the file. */
@@ -153,6 +162,20 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
     } else if (found.kind === "other") {
       plan.conflicts.push({ path: project, message: "exists but is not a regular file" });
     }
+  }
+
+  // What the manifest records once `--force` has applied every conflict that has a force action.
+  const forcible = new Set(plan.conflicts.filter((c) => c.force).map((c) => c.path));
+  const stuck = new Set(plan.conflicts.filter((c) => !c.force).map((c) => c.path));
+  plan.forced = { files: { ...plan.files }, entries: { ...plan.entries } };
+  for (const [path, file] of Object.entries(next.files)) {
+    if (!forcible.has(prefix + path) || stuck.has(prefix + path)) continue;
+    plan.forced.files[path] = sha256(file.data);
+    if (!mergeable(path)) continue;
+    for (const key of Object.keys(plan.forced.entries)) {
+      if (key.startsWith(`${path}#`)) delete plan.forced.entries[key];
+    }
+    Object.assign(plan.forced.entries, templateEntries({ [path]: file }));
   }
   return plan;
 }

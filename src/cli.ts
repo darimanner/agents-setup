@@ -43,6 +43,9 @@ Commands:
   template create <out-dir>
                  Turn a layer and the layers under it into a template folder
                  --layer <path>  --dry-run
+  template update [name...]
+                 Bring newer versions of the project's templates in, keeping your edits
+                 --ref <ref>  --dry-run  --force
 
 Options:
   -h, --help     Show this help

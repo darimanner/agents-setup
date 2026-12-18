@@ -215,6 +215,26 @@ describe("planUpdate: plain files", () => {
     expect(plan.files).toEqual({ [RULE]: sha256("old\n") });
   });
 
+  it("records the incoming hashes under forced, for files and entries", () => {
+    const root = makeRepo({ [RULE]: "mine\n", [MCP]: mcp(server("docs", "https://mine")) });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({
+        [RULE]: "old\n",
+        [MCP]: mcp(server("docs", "https://a")),
+      }),
+      template({ [RULE]: "new\n", [MCP]: mcp(server("docs", "https://b")) }),
+    );
+    expect(plan.files[RULE]).toBe(sha256("old\n"));
+    expect(plan.forced.files[RULE]).toBe(sha256("new\n"));
+    expect(plan.entries[".agents/mcp.yaml#docs"]).toBe(
+      entryHash({ transport: "http", url: "https://a" }),
+    );
+    expect(plan.forced.entries[".agents/mcp.yaml#docs"]).toBe(
+      entryHash({ transport: "http", url: "https://b" }),
+    );
+  });
+
   it("does nothing for a file that already has the new content", () => {
     const root = makeRepo({ [RULE]: "new\n" });
     const plan = planUpdate(root, recorded({ [RULE]: "old\n" }), template({ [RULE]: "new\n" }));
