@@ -11,6 +11,7 @@ const layer = (path: string, permissions: Partial<LayerPermissions> = {}): Layer
   meta: { path },
   rules: [],
   skills: [],
+  agents: [],
   mcp: [],
   hooks: [],
   plugins: [],

@@ -41,6 +41,15 @@ export interface Rule {
   body: string;
 }
 
+/** A subagent from `.agents/agents/<name>.md`; the body is its prompt. */
+export interface Subagent {
+  layer: string;
+  name: string;
+  file: string;
+  description: string;
+  body: string;
+}
+
 export interface McpServer {
   layer: string;
   name: string;
@@ -97,6 +106,7 @@ export interface LayerContent {
   agentsMd?: string;
   rules: Rule[];
   skills: Skill[];
+  agents: Subagent[];
   mcp: McpServer[];
   hooks: Hook[];
   plugins: PluginRef[];

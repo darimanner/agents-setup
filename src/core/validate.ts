@@ -46,5 +46,20 @@ export function validateLayers(contents: LayerContent[]): Diagnostic[] {
       identity: stableStringify({ ...s, layer: undefined }),
     })),
   );
-  return [...conflicts("Skill", skills), ...conflicts("MCP server", servers)];
+  // A subagent is written to one project-level file, so even identical ones would clash.
+  const agents = new Map<string, string>();
+  const duplicates: Diagnostic[] = [];
+  for (const agent of contents.flatMap((c) => c.agents)) {
+    const first = agents.get(agent.name);
+    if (first === undefined) agents.set(agent.name, agent.layer);
+    else {
+      duplicates.push(
+        error(
+          agent.file,
+          `Subagent "${agent.name}" in layer ${agent.layer} is also defined in layer ${first}; rename one`,
+        ),
+      );
+    }
+  }
+  return [...conflicts("Skill", skills), ...conflicts("MCP server", servers), ...duplicates];
 }

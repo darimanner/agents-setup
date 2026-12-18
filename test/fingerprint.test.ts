@@ -7,6 +7,7 @@ function layer(partial: Partial<LayerContent>): LayerContent {
     meta: { path: "." },
     rules: [],
     skills: [],
+    agents: [],
     mcp: [],
     hooks: [],
     plugins: [],
