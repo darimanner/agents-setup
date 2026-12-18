@@ -127,6 +127,9 @@ function skillsTrusted(config: Record<string, unknown>, root: string): boolean {
 function plan(ctx: AdapterContext) {
   const operations: Operation[] = [];
   const warnings: string[] = [];
+  if (ctx.contents.some((c) => c.agents.length > 0)) {
+    warnings.push("Subagents are skipped: Hermes has no subagent files");
+  }
   const file = configFile();
 
   for (const layer of ctx.contents.map((c) => c.meta.path)) {

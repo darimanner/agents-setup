@@ -10,6 +10,7 @@ import { layerPrefix, rootPaths } from "../core/load.js";
 import { expandForExceptions, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
+import { codexAgentToml, subagentOps } from "../core/subagents.js";
 import type { HookEvent, McpServer, PluginRef, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -184,8 +185,12 @@ function permissionOps(
 }
 
 function plan(ctx: AdapterContext) {
-  const operations: Operation[] = [];
-  const warnings: string[] = [];
+  const { operations, warnings } = subagentOps(
+    ctx.contents,
+    (name) => `.codex/agents/${name}.toml`,
+    codexAgentToml,
+    "Codex",
+  );
   const servers = new Set<string>();
   const user = userConfig();
   let hooks = 0;

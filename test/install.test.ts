@@ -683,3 +683,53 @@ describe("copilot", () => {
     expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
   });
 });
+
+describe("a subagent shared by several agents", () => {
+  const AGENT = ".claude/agents/reviewer.md";
+  const SHARED = ["claude-code", "copilot", "grok-build"];
+  const orders = [
+    ["claude-code", "copilot"],
+    ["copilot", "grok-build"],
+    ["grok-build", "claude-code"],
+    ["claude-code", "copilot", "grok-build"],
+    ["grok-build", "copilot", "claude-code"],
+    ["copilot", "claude-code", "grok-build"],
+  ];
+
+  it.each(orders)("is written once and removed with the last of %s", async (...agents) => {
+    const root = makeRepo({
+      ...REPO,
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n",
+    });
+    for (const agent of agents) {
+      const install = await exec(root, ["install", "--agent", agent, "--yes", "--no-auto-sync"]);
+      expect(install.code).toBe(0);
+      expect(install.stdout).not.toContain("not created by agents-setup");
+    }
+    const content = readFileSync(join(root, AGENT), "utf8");
+    // Uninstall in the reverse order of a different install sequence.
+    const uninstallOrder = [...agents].reverse();
+    for (const [i, agent] of uninstallOrder.entries()) {
+      await exec(root, ["uninstall", "--agent", agent]);
+      const last = i === uninstallOrder.length - 1;
+      expect(existsSync(join(root, AGENT))).toBe(!last);
+      if (!last) expect(readFileSync(join(root, AGENT), "utf8")).toBe(content);
+    }
+    expect(SHARED).toEqual(expect.arrayContaining(agents));
+  });
+
+  it("never touches a subagent file the user wrote", async () => {
+    const mine = "---\nname: reviewer\ndescription: mine\n---\nMine.\n";
+    const root = makeRepo({
+      ...REPO,
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n",
+      [AGENT]: mine,
+    });
+    for (const agent of SHARED) {
+      const install = await exec(root, ["install", "--agent", agent, "--yes", "--no-auto-sync"]);
+      expect(install.stdout).toContain("not created by agents-setup");
+    }
+    for (const agent of SHARED) await exec(root, ["uninstall", "--agent", agent]);
+    expect(readFileSync(join(root, AGENT), "utf8")).toBe(mine);
+  });
+});

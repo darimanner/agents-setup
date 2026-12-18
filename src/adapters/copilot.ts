@@ -4,7 +4,8 @@ import { expandBraces } from "../core/glob.js";
 import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
 import { ruleSet } from "../core/permissions.js";
-import { type Operation, usedApprovals } from "../core/plan.js";
+import { usedApprovals } from "../core/plan.js";
+import { claudeAgentFile, claudeAgentPath, subagentOps } from "../core/subagents.js";
 import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import { marketplacePluginOps } from "./marketplace.js";
 import type { Adapter, AdapterContext } from "./types.js";
@@ -67,8 +68,13 @@ function serverConfig(server: McpServer): Record<string, unknown> {
 }
 
 function plan(ctx: AdapterContext) {
-  const operations: Operation[] = [];
-  const warnings: string[] = [];
+  // Copilot reads .claude/agents too: sharing Claude Code's file keeps one copy per subagent.
+  const { operations, warnings } = subagentOps(
+    ctx.contents,
+    claudeAgentPath,
+    claudeAgentFile,
+    "Copilot",
+  );
   const servers = new Set<string>();
   const skills = new Set<string>();
 

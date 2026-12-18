@@ -5,8 +5,9 @@ import { approvalId } from "../core/fingerprint.js";
 import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
 import { expandForExceptions, ruleSet } from "../core/permissions.js";
-import { type Operation, usedApprovals } from "../core/plan.js";
+import { usedApprovals } from "../core/plan.js";
 import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
+import { claudeAgentFile, claudeAgentPath, subagentOps } from "../core/subagents.js";
 import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import { marketplacePluginOps } from "./marketplace.js";
 import type { Adapter, AdapterContext } from "./types.js";
@@ -52,8 +53,12 @@ function serverConfig(server: McpServer): Record<string, unknown> {
 }
 
 function plan(ctx: AdapterContext) {
-  const operations: Operation[] = [];
-  const warnings: string[] = [];
+  const { operations, warnings } = subagentOps(
+    ctx.contents,
+    claudeAgentPath,
+    claudeAgentFile,
+    "Claude Code",
+  );
   const servers = new Set<string>();
 
   for (const layer of ctx.contents.map((c) => c.meta.path)) {
