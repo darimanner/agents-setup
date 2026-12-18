@@ -12,6 +12,7 @@ AGENTS.md                      root instructions, read natively by most agents
   manifest.yaml                root only: format version, applied templates
   rules/<name>.md              always-on instructions, one topic per file
   skills/<name>/SKILL.md       Agent Skills format, passthrough
+  agents/<name>.md             subagents: name, description, prompt
   mcp.yaml                     MCP servers
   hooks.yaml                   lifecycle hooks
   plugins.yaml                 plugin references, per agent
@@ -21,7 +22,7 @@ frontend/
   AGENTS.md
   .agents/                     same shape, minus manifest; optional `layer.yaml`
     layer.yaml                 optional: description shown in the scope picker
-    rules/  skills/  mcp.yaml  hooks.yaml  plugins.yaml  permissions.yaml
+    rules/  skills/  agents/  mcp.yaml  hooks.yaml  plugins.yaml  permissions.yaml
   web/
     AGENTS.md
     .agents/...
@@ -62,7 +63,8 @@ warning.
 
 ## Names
 
-Rule file names, skill folders, MCP server names and hook names end up in generated paths,
+Rule file names, skill folders, subagent names, MCP server names and hook names end up in
+generated paths,
 so they use letters, digits, `.`, `_` and `-`, and start with a letter or digit.
 
 ## Skills
@@ -70,6 +72,57 @@ so they use letters, digits, `.`, `_` and `-`, and start with a letter or digit.
 `.agents/skills/<name>/SKILL.md` in the [Agent Skills](https://agentskills.io) format, with
 `name` and `description` in the frontmatter. The `name` must match the folder name. Skills
 are linked or copied as they are.
+
+## Commands
+
+A command is a skill that runs only when you call it, such as `/release`. Add
+`disable-model-invocation: true` to its frontmatter:
+
+```
+---
+name: release
+description: Tag and publish a release
+disable-model-invocation: true
+---
+Steps...
+```
+
+Claude Code, Grok Build, Copilot (CLI and VS Code) and OpenCode 2 honor the key: the skill is
+offered as a slash command and the model does not load it on its own. Codex reads its own
+setting instead, `policy.allow_implicit_invocation: false` in `agents/openai.yaml` inside
+the skill folder; add that file next to `SKILL.md` if you use Codex. Hermes documents no such
+setting, so there the model may load a command skill when it looks relevant. There is no
+separate command format: the agents are folding their own command files into skills.
+
+## Subagents
+
+`.agents/agents/<name>.md` defines a subagent: a helper the main agent can hand a task to.
+
+```
+---
+name: reviewer
+description: Reviews a diff for bugs before a commit
+---
+You review the staged diff. Report bugs with file and line; ignore style.
+```
+
+`name` (equal to the file name without `.md`) and `description` are required; the body is
+the subagent's prompt. Other keys, such as `model` or `tools`, warn and are not carried:
+they differ between agents. The same name in two layers is an error, even when only one of
+them is in an agent's scopes, since each agent has one project-level place for subagents. A subagent from a nested layer is written
+there too, with a warning.
+
+| Agent                                   | Written to                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| Claude Code, GitHub Copilot, Grok Build | `.claude/agents/<name>.md`                                              |
+| OpenCode                                | `.opencode/agents/<name>.md`, with `mode: subagent`                     |
+| Codex                                   | `.codex/agents/<name>.toml` (`developer_instructions` holds the prompt) |
+| Hermes Agent                            | skipped with a warning: Hermes has no subagent files                    |
+
+Copilot and Grok Build also read `.claude/agents/`, so the three share one file instead of
+offering each subagent twice. The file is the same whichever of them writes it; it stays
+while any of them is installed and goes with the last `uninstall`. Subagents run no code
+of their own, so they need no approval.
 
 ## MCP servers
 

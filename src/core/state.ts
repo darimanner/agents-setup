@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { generatedPaths, updateExclude } from "./exclude.js";
 import { isRecord } from "./formats/common.js";
 import type { ReadProtection } from "./plan.js";
-import { AGENT_ALIASES, type AgentId } from "./types.js";
+import { AGENT_ALIASES, AGENT_IDS, type AgentId } from "./types.js";
 
 export interface MergedFile {
   /** Whether agents-setup created the file, so uninstall may delete it once empty. */
@@ -120,6 +120,24 @@ export function migrateLegacyState(root: string): string | undefined {
     if (state) updateExclude(root, agent, generatedPaths(state));
   }
   return undefined;
+}
+
+/** Path -> hashes the other agents' states record for their written files. */
+export function otherOwners(root: string, agent: AgentId): Map<string, Set<string>> {
+  const owners = new Map<string, Set<string>>();
+  for (const other of AGENT_IDS) {
+    if (other === agent) continue;
+    let state: AgentState | undefined;
+    try {
+      state = readState(root, other);
+    } catch {
+      continue; // An unreadable state owns nothing; its own command reports it.
+    }
+    for (const [path, { hash }] of Object.entries(state?.files ?? {})) {
+      owners.set(path, (owners.get(path) ?? new Set()).add(hash));
+    }
+  }
+  return owners;
 }
 
 /** Writes atomically so a crash never leaves a half-written state file. */

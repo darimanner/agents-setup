@@ -35,18 +35,16 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **1.1**: secret files (`.env`, keys, tokens) are denied to every agent, with team and
   personal exceptions and a protection level per agent; adapters for Cursor and GitHub
   Copilot; `install --add` adds a scope to the installed ones.
+- **1.2**: subagents in `.agents/agents/`, one file shared by the agents that read the same
+  folder; commands documented as skills with `disable-model-invocation`; hooks for
+  OpenCode through a generated plugin (OpenCode 1 and 2); auto-sync for OpenCode and
+  Hermes Agent; the Cursor adapter renamed to Grok Build, with `cursor` kept as an alias
+  and installs migrated on the next `sync`.
 
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
-
-### 1.2
-
-- Commands and subagents as neutral asset types.
-- Hooks for OpenCode, through a generated plugin (its plugin API differs between OpenCode
-  1 and 2).
-- Auto-sync for OpenCode and Hermes Agent.
 
 ### 1.3
 
@@ -64,3 +62,5 @@ adapter, it can use agent mode.
 
 - A better name and a README that shows the tool in action.
 - Any breaking change gathered on the way.
+- On npm and as a prebuilt tarball on the GitHub release. 1.2 and later 1.x releases are
+  git tags only; npm keeps 1.1.0 until then.

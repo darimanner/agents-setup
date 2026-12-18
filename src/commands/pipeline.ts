@@ -14,6 +14,7 @@ import {
   type AgentState,
   InvalidStateError,
   migrateLegacyState,
+  otherOwners,
   readState,
   statePath,
   writeState,
@@ -135,7 +136,10 @@ export function prepare(
     throw error;
   }
   const { contents, diagnostics } = loadLayers(repo.root, repo.files, scopes);
-  diagnostics.push(...validateLayers(contents));
+  // Agents installed with other scopes write the same subagent files, so they would flip them.
+  const unselected = repo.layers.filter((l) => !scopes.includes(l));
+  const outside = loadLayers(repo.root, repo.files, unselected).contents.flatMap((c) => c.agents);
+  diagnostics.push(...validateLayers(contents, outside));
   const errors = diagnostics.filter((d) => d.level === "error");
   if (errors.length > 0) {
     const lines = errors.map((d) => `  ${d.file}: ${d.message}`).join("\n");
@@ -187,6 +191,7 @@ export function execute(
     tracked: listTrackedFiles(repo.root),
     contentHash: prepared.contentHash,
     external: prepared.adapter.externalFiles?.() ?? [],
+    coOwned: otherOwners(repo.root, plan.agent),
   });
   // Never report a level for rules that did not reach the agent's config.
   const carrier = plan.readProtectionFile;

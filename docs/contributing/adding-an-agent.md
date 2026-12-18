@@ -35,11 +35,22 @@ explicit consent and an issue to agree on the approach first.
   changed. The rules install without approval; only an approval with the `permissions`
   kind (Hermes) holds them back.
 - Hooks run through the shared runner. Check how the agent reads a hook's exit code and
-  output, and set `format` in the hook spec when it differs: Cursor blocks a permission
+  output, and set `format` in the hook spec when it differs: Grok Build blocks a permission
   hook that prints no decision, and Copilot denies a tool call on any failed `PreToolUse`
   hook. A missing runner or `node` must let the action through.
 - Prefer a file of agents-setup's own (Copilot's `.github/hooks/agents-setup.json`) over
   merging into a shared map that is strict or that may override other sources.
+- An agent with no hook config but a plugin API gets a generated plugin that calls the
+  shared runner and the auto-sync script (OpenCode's `.opencode/plugins/`), so the hook
+  logic stays in one place.
+- When several agents read the same path (`.claude/agents/` for Claude Code, Copilot and
+  Grok Build), every adapter that writes it must render the same bytes from one shared
+  helper (`src/core/subagents.ts`). The apply step then treats the path as co-owned: it
+  accepts a hash that another agent's state recorded, and only the last `uninstall`
+  removes the file.
+- Check when the agent loads its config relative to its session-start hooks. If it loads
+  first (Copilot, Hermes), what auto-sync writes applies from the next session; say so in
+  the agent's doc.
 
 ## 3. Test
 

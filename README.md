@@ -5,9 +5,9 @@
 [![Node](https://img.shields.io/node/v/agents-setup)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**One agent-neutral config for every coding agent.** Share rules, skills, MCP servers,
-hooks and plugins with your team through one folder in the repo, scoped to the parts of
-the codebase they belong to.
+**One agent-neutral config for every coding agent.** Share rules, skills, subagents,
+MCP servers, hooks and plugins with your team through one folder in the repo, scoped to the
+parts of the codebase they belong to.
 
 > **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly
 > Cursor) and GitHub Copilot work today, with the CLI or in agent mode. See [Status](#status).
@@ -95,9 +95,14 @@ npx agents-setup uninstall         # remove exactly what was written
 
 `--dry-run` shows what would change; `--yes` approves everything in the plan.
 
-Claude Code and Codex sync on their own. A session-start hook asks git whether any
-`AGENTS.md` or `.agents/` file changed, which takes milliseconds and needs neither Node nor
-the network, and runs `sync` only then. Turn it off with `install --no-auto-sync`.
+Every supported agent syncs on its own (Hermes Agent only with your consent). At session
+start a script asks git whether any `AGENTS.md` or `.agents/` file changed, which takes
+milliseconds and needs neither Node nor the network, and runs `sync` only then. Turn it
+off with `install --no-auto-sync`.
+
+npm has 1.1.0. Version 1.2 is a git tag only: to try it, clone the `v1.2.0` tag, run
+`npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
+next npm release is 2.0.0.
 
 Or with your agent, in plain words, once it has the skill
 (`npx agents-setup skill install --agent claude-code`):
@@ -159,14 +164,14 @@ source. agents-setup makes different choices:
 
 ## Supported agents
 
-| Agent                                     | Rules         | Skills | MCP servers  | Hooks        | Plugins | Auto-sync    | Secret files |
-| ----------------------------------------- | ------------- | ------ | ------------ | ------------ | ------- | ------------ | ------------ |
-| [Claude Code](docs/agents/claude-code.md) | ✓             | ✓      | ✓            | ✓            | ✓       | ✓            | hard         |
-| [Codex](docs/agents/codex.md)             | ✓             | native | ✓            | ✓            | ✓       | ✓            | hard         |
-| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓            | ✓            | ✓       | ✓            | partial      |
-| [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | with consent | with consent | by hand | with consent | partial      |
-| [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓            | ✓            | by hand | ✓            | partial      |
-| [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓            | ✓            | ✓       | ✓            | partial      |
+| Agent                                     | Rules         | Skills | Subagents | MCP servers  | Hooks        | Plugins | Auto-sync    | Secret files |
+| ----------------------------------------- | ------------- | ------ | --------- | ------------ | ------------ | ------- | ------------ | ------------ |
+| [Claude Code](docs/agents/claude-code.md) | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | hard         |
+| [Codex](docs/agents/codex.md)             | ✓             | native | ✓         | ✓            | ✓            | ✓       | ✓            | hard         |
+| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
+| [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | none      | with consent | with consent | by hand | with consent | partial      |
+| [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓         | ✓            | ✓            | by hand | ✓            | partial      |
+| [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
 
 - **native**: the agent reads `.agents/skills/` itself, nothing is written.
 - **with consent**: Hermes keeps these only in its global config, so they are written there

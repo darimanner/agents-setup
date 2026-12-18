@@ -7,6 +7,7 @@ import { makeRepo } from "./helpers.js";
 
 const SKILL = (name: string, description = "Does things") =>
   `---\nname: ${name}\ndescription: ${description}\n---\nSteps\n`;
+const AGENT = (name: string) => `---\nname: ${name}\ndescription: Reviews\n---\nReview.\n`;
 const STDIO = (command: string) =>
   `servers:\n  db:\n    transport: stdio\n    command: ${command}\n`;
 
@@ -63,6 +64,17 @@ describe("loadLayers", () => {
     expect(diagnostics).toEqual([expect.objectContaining({ level: "warning" })]);
   });
 
+  it("loads subagents and warns about ones in subfolders", () => {
+    const { contents, diagnostics } = load({
+      ".agents/agents/reviewer.md": AGENT("reviewer"),
+      ".agents/agents/x/nested.md": AGENT("nested"),
+    });
+    expect(contents[0]?.agents.map((a) => a.name)).toEqual(["reviewer"]);
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ level: "warning", file: ".agents/agents/x/nested.md" }),
+    ]);
+  });
+
   it("rejects a manifest in a nested layer", () => {
     const { diagnostics } = load({ "frontend/.agents/manifest.yaml": "version: 1\n" });
     expect(diagnostics).toEqual([
@@ -106,6 +118,20 @@ describe("validateLayers", () => {
       "frontend/.agents/mcp.yaml": STDIO("npx"),
     });
     expect(validateLayers(contents)).toEqual([expect.objectContaining({ level: "error" })]);
+  });
+
+  it("reports the same subagent name in two layers, even when identical", () => {
+    const { contents } = load({
+      ".agents/agents/reviewer.md": AGENT("reviewer"),
+      "frontend/.agents/agents/reviewer.md": AGENT("reviewer"),
+    });
+    expect(validateLayers(contents)).toEqual([
+      expect.objectContaining({
+        level: "error",
+        file: "frontend/.agents/agents/reviewer.md",
+        message: expect.stringContaining("reviewer"),
+      }),
+    ]);
   });
 
   it("accepts the same MCP server defined identically", () => {

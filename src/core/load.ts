@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseAgent } from "./formats/agents.js";
 import { error, warning } from "./formats/common.js";
 import { parseHooks } from "./formats/hooks.js";
 import { parseLayerYaml, parseManifest } from "./formats/manifest.js";
@@ -33,6 +34,7 @@ function loadLayer(
     meta: { path: layer },
     rules: [],
     skills: [],
+    agents: [],
     mcp: [],
     hooks: [],
     plugins: [],
@@ -89,6 +91,16 @@ function loadLayer(
       }
       const result = parseRule(layer, file, read(file));
       if (result.rule) content.rules.push(result.rule);
+      diagnostics.push(...result.diagnostics);
+    } else if (parts[0] === "agents" && rel.endsWith(".md")) {
+      if (parts.length > 2) {
+        diagnostics.push(
+          warning(file, "Subagents in subfolders are not loaded; move the file to agents/"),
+        );
+        continue;
+      }
+      const result = parseAgent(layer, file, read(file));
+      if (result.agent) content.agents.push(result.agent);
       diagnostics.push(...result.diagnostics);
     } else if (parts[0] === "skills" && parts.length > 2) {
       const dir = `${base}skills/${parts[1]}`;

@@ -27,6 +27,7 @@ The adapter targets the desktop app (the Agents Window): the `.mdc` rules and th
 | `AGENTS.md`   | nothing to do: read natively                                    | yes, nested files apply to their folder     |
 | rules         | copies in `.cursor/rules/agents-setup/*.mdc`                    | yes, through `globs`                        |
 | skills        | nothing to do: Cursor reads every `.agents/skills/` in the repo | yes, each folder applies to its own subtree |
+| subagents     | `.claude/agents/<name>.md`, shared with Claude Code and Copilot | no, nested ones apply to the whole repo     |
 | MCP servers   | `.cursor/mcp.json`, with `${VAR}` turned into `${env:VAR}`      | no, active for the whole project            |
 | hooks         | `.cursor/hooks.json`, through the shared runner                 | yes, the runner filters edits by layer      |
 | plugins       | skipped with a warning: Cursor installs plugins from its app    |                                             |

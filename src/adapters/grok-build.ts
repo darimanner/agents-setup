@@ -6,8 +6,9 @@ import { expandBraces } from "../core/glob.js";
 import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
 import { ruleSet } from "../core/permissions.js";
-import { type Operation, usedApprovals } from "../core/plan.js";
+import { usedApprovals } from "../core/plan.js";
 import { readState } from "../core/state.js";
+import { claudeAgentFile, claudeAgentPath, subagentOps } from "../core/subagents.js";
 import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -74,8 +75,13 @@ function serverConfig(server: McpServer): Record<string, unknown> {
 }
 
 function plan(ctx: AdapterContext) {
-  const operations: Operation[] = [];
-  const warnings: string[] = [];
+  // Grok Build reads .claude/agents too: sharing Claude Code's file keeps one copy per subagent.
+  const { operations, warnings } = subagentOps(
+    ctx.contents,
+    claudeAgentPath,
+    claudeAgentFile,
+    "Grok Build",
+  );
   const servers = new Set<string>();
 
   for (const content of ctx.contents) {

@@ -36,6 +36,7 @@ or pass `--allow-global`. Without it, `install` lists what it skipped.
 | `AGENTS.md`   | nothing to do: read natively                                          | from the repo root down to the folder Hermes starts in |
 | rules         | nowhere: Hermes has no project rules                                  |                                                        |
 | skills        | nothing to do: Hermes reads `.agents/skills/` at the repo root        | root layer only                                        |
+| subagents     | skipped with a warning: Hermes has no subagent files                  |                                                        |
 | MCP servers   | `mcp_servers` in the global config, with consent                      | no, active in every Hermes session                     |
 | hooks         | `hooks` in the global config, with consent, through `hook-hermes.mjs` | yes: they act only for sessions inside this repo       |
 | plugins       | nowhere: install them with `hermes plugins install`                   |                                                        |

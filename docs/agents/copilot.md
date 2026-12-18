@@ -6,7 +6,8 @@ Verified on December 7, 2026 against the official docs
 [MCP servers in the CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers),
 [hooks](https://docs.github.com/en/copilot/reference/hooks-reference),
 [CLI config](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)).
-Not checked live yet.
+Checked live with Copilot CLI 1.0.124 on December 18, 2026: rules, MCP servers, the
+secret-file hook, session-start hooks, auto-sync, a shared subagent and a manual-only skill.
 
 The adapter writes the files Copilot CLI reads. VS Code runs Copilot agent sessions on the
 same runtime (the Copilot harness) and reads the same files. The older VS Code agent mode,
@@ -20,6 +21,7 @@ agent on github.com reads only committed files, so it sees none of this.
 | `AGENTS.md`   | nothing to do: read natively                                       | yes, nested files apply to their folder   |
 | rules         | copies in `.github/instructions/agents-setup/*.instructions.md`    | yes, through `applyTo`                    |
 | skills        | root ones read natively; nested ones linked into `.github/skills/` | no, linked skills apply to the whole repo |
+| subagents     | `.claude/agents/<name>.md`, shared with Claude Code and Grok Build | no, nested ones apply to the whole repo   |
 | MCP servers   | `.github/mcp.json`                                                 | no, active for the whole project          |
 | hooks         | `.github/hooks/agents-setup.json`, through the shared runner       | yes, the runner filters edits by layer    |
 | plugins       | `enabledPlugins` and marketplaces in local settings                | no                                        |
@@ -59,3 +61,5 @@ created later need no `sync`. A denied read exits with code 2 and tells the agen
   name clash that file wins, with the same server.
 - Copilot reads only JSON from hook output, so the auto-sync note that asks you to run
   `sync` by hand does not show up.
+- Copilot loads instructions before the `SessionStart` hooks finish, so changes that
+  auto-sync applies take effect in the next session.

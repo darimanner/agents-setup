@@ -12,6 +12,7 @@ import {
 import { isDenied, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
 import { listMatchingFiles } from "../core/repo.js";
+import { opencodeAgentFile, subagentOps } from "../core/subagents.js";
 import type { McpServer, PluginRef } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -94,8 +95,12 @@ function readOps(ctx: AdapterContext): Operation[] {
 }
 
 function plan(ctx: AdapterContext) {
-  const operations: Operation[] = [];
-  const warnings: string[] = [];
+  const { operations, warnings } = subagentOps(
+    ctx.contents,
+    (name) => `.opencode/agents/${name}.md`,
+    opencodeAgentFile,
+    "OpenCode",
+  );
   const servers = new Set<string>();
   let hooks = 0;
 

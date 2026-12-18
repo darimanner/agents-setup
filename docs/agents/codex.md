@@ -18,6 +18,7 @@ warns.
 | `AGENTS.md`   | nothing to do: read natively                                  | from the repo root down to the folder Codex starts in      |
 | rules         | `developer_instructions`: every rule of the selected scopes   | no: each rule names the files it applies to                |
 | skills        | nothing to do: Codex reads `.agents/skills/`                  | only from the folder Codex starts in and the ones above    |
+| subagents     | `.codex/agents/<name>.toml`                                   | no, nested ones apply to the whole repo                    |
 | MCP servers   | `mcp_servers`                                                 | no, active for the whole project                           |
 | hooks         | `hooks`, through `.agents/.state/bin/hook-codex.mjs`          | yes, `after-edit` only fires for files in the hook's layer |
 | plugins       | `plugins`, plus `marketplaces` when a plugin gives a `source` | no                                                         |

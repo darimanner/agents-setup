@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { type ApplyReport, applyPlan } from "./apply.js";
 import { generatedPaths, updateExclude } from "./exclude.js";
 import { listTrackedFiles } from "./repo.js";
-import { type AgentState, statePath, writeState } from "./state.js";
+import { type AgentState, otherOwners, statePath, writeState } from "./state.js";
 
 /** Removes exactly what `state` says agents-setup wrote, keeping anything the user changed. */
 export function uninstall(
@@ -19,6 +19,7 @@ export function uninstall(
     tracked: listTrackedFiles(root),
     contentHash: "",
     ...(options.external && { external: options.external }),
+    coOwned: otherOwners(root, state.agent),
   });
   if (options.dryRun) return result.report;
 
