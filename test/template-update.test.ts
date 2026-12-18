@@ -148,6 +148,27 @@ describe("planUpdate: merged entries", () => {
     expect(forcedText(edited)).not.toContain("db:");
   });
 
+  it("keeps the hashes of an edited removed entry, so it is reported again, and drops them under forced", () => {
+    const both = mcp(server("docs", "https://a"), server("db", "https://d"));
+    const root = makeRepo({
+      [MCP]: mcp(server("docs", "https://a"), server("db", "https://mine")),
+    });
+    const plan = planUpdate(root, recordedWithEntries({ [MCP]: both }), template({ [MCP]: old }));
+    expect(plan.entries[".agents/mcp.yaml#db"]).toBe(
+      entryHash({ transport: "http", url: "https://d" }),
+    );
+    expect(plan.forced.entries).not.toHaveProperty([".agents/mcp.yaml#db"]);
+  });
+
+  it("keeps a removed merged file recorded while one of its entries is in conflict", () => {
+    const root = makeRepo({ [MCP]: mcp(server("docs", "https://mine")) });
+    const plan = planUpdate(root, recordedWithEntries({ [MCP]: old }), template({ [RULE]: "x\n" }));
+    expect(plan.conflicts).toHaveLength(1);
+    expect(plan.files[MCP]).toBe(sha256(old));
+    expect(plan.forced.files).not.toHaveProperty([MCP]);
+    expect(plan.forced.entries).toEqual({});
+  });
+
   it("does not bring back an entry the project deleted", () => {
     const both = mcp(server("docs", "https://a"), server("db", "https://d"));
     const root = makeRepo({ [MCP]: old });
@@ -261,6 +282,13 @@ describe("planUpdate: plain files", () => {
         force: { kind: "delete", path: RULE },
       },
     ]);
+  });
+
+  it("keeps the old hash of an edited removed file, so it is reported again, and drops it under forced", () => {
+    const root = makeRepo({ [RULE]: "mine\n" });
+    const plan = planUpdate(root, recorded({ [RULE]: "old\n" }), template({}));
+    expect(plan.files).toEqual({ [RULE]: sha256("old\n") });
+    expect(plan.forced.files).toEqual({});
   });
 
   it("ignores a removed file that is already gone", () => {

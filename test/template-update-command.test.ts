@@ -157,6 +157,66 @@ describe("template update", () => {
     expect(read(root, RULE)).toBe("- mine\n");
   });
 
+  it("reports a removed file the project edited on every run, until --force deletes it", async () => {
+    const dir = template("alpha", "1.0.0", { [RULE]: "- old\n", ".agents/rules/b.md": "- b\n" });
+    const root = await projectWith(dir);
+    writeFiles(root, { [RULE]: "- mine\n" });
+    rmSync(join(dir, RULE));
+    bump(dir, "1.1.0", { ".agents/rules/b.md": "- b\n" });
+
+    for (const run of [1, 2]) {
+      const result = await exec(root, "template", "update");
+      expect(result.code, `run ${run}`).toBe(1);
+      expect(result.stdout).toContain(
+        `conflict ${RULE}: removed from the template but edited here`,
+      );
+      expect(read(root, RULE)).toBe("- mine\n");
+    }
+    expect((await exec(root, "template", "update", "--force")).code).toBe(0);
+    expect(existsSync(join(root, RULE))).toBe(false);
+    expect((await exec(root, "template", "update")).stdout).not.toContain("conflict");
+  });
+
+  it("reports a removed entry the project edited on every run", async () => {
+    const dir = template("alpha", "1.0.0", {
+      [MCP]: `${server("https://a")}  extra:\n    transport: http\n    url: https://e\n`,
+    });
+    const root = await projectWith(dir);
+    writeFiles(root, {
+      [MCP]: `${server("https://a")}  extra:\n    transport: http\n    url: https://mine\n`,
+    });
+    bump(dir, "1.1.0", { [MCP]: server("https://a") });
+
+    for (const run of [1, 2]) {
+      const result = await exec(root, "template", "update");
+      expect(result.code, `run ${run}`).toBe(1);
+      expect(result.stdout).toContain(
+        'MCP server "extra": removed from the template but edited here',
+      );
+    }
+    expect((await exec(root, "template", "update", "--force")).code).toBe(0);
+    expect(read(root, MCP)).not.toContain("extra:");
+  });
+
+  it("applies two templates that share a merged file, each on top of the other's edits", async () => {
+    const a = template("alpha", "1.0.0", { [MCP]: server("https://a1") });
+    const b = template("beta", "1.0.0", {
+      [MCP]: "servers:\n  two:\n    transport: http\n    url: https://b1\n",
+    });
+    const root = await projectWith(a, b);
+    bump(a, "1.1.0", { [MCP]: server("https://a2") });
+    bump(b, "1.1.0", { [MCP]: "servers:\n  two:\n    transport: http\n    url: https://b2\n" });
+
+    const result = await exec(root, "template", "update");
+
+    expect(result.code).toBe(0);
+    expect(read(root, MCP)).toContain("url: https://a2");
+    expect(read(root, MCP)).toContain("url: https://b2");
+    const again = await exec(root, "template", "update");
+    expect(again.code).toBe(0);
+    expect(again.stdout).not.toContain("conflict");
+  });
+
   it("--force replaces conflicts", async () => {
     const dir = template("alpha", "1.0.0", { [RULE]: "- old\n" });
     const root = await projectWith(dir);

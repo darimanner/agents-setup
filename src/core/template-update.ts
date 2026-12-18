@@ -149,7 +149,10 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
     const remove: Action = { kind: "delete", path: project };
     if (mergeable(path)) {
       // The file stays, since it may hold the project's own entries; the template's go.
+      const before = plan.conflicts.length;
       if (found.kind === "file") mergeEntries(path, project, found.data, "");
+      // While an entry is in conflict the file stays recorded, or the next run would not look.
+      if (plan.conflicts.length > before) plan.files[path] = old;
     } else if (found.kind === "file" && sha256(found.data) === old) {
       plan.actions.push(remove);
     } else if (found.kind === "file") {
@@ -159,8 +162,10 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
         current: found.data.toString("utf8"),
         force: remove,
       });
+      plan.files[path] = old;
     } else if (found.kind === "other") {
       plan.conflicts.push({ path: project, message: "exists but is not a regular file" });
+      plan.files[path] = old;
     }
   }
 
@@ -176,6 +181,15 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
       if (key.startsWith(`${path}#`)) delete plan.forced.entries[key];
     }
     Object.assign(plan.forced.entries, templateEntries({ [path]: file }));
+  }
+  // A file the template removed is gone from the record once `--force` has dealt with it.
+  for (const path of Object.keys(recorded.files)) {
+    if (Object.hasOwn(next.files, path)) continue;
+    if (!forcible.has(prefix + path) || stuck.has(prefix + path)) continue;
+    delete plan.forced.files[path];
+    for (const key of Object.keys(plan.forced.entries)) {
+      if (key.startsWith(`${path}#`)) delete plan.forced.entries[key];
+    }
   }
   return plan;
 }

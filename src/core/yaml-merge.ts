@@ -249,7 +249,7 @@ export function planEntries(
     } else if (r !== undefined && c !== undefined) {
       const del: Op = { key, action: "delete" };
       if (entryHash(c) === r) applied.push(del);
-      else conflict(key, "removed from the template but edited here", del);
+      else conflict(key, "removed from the template but edited here", del, r);
     }
   }
 

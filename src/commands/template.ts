@@ -241,12 +241,16 @@ async function updateCommand(
     for (const message of errors) io.stdout(`  ${message}\n`);
     return 1;
   }
+  // Planning the whole set first finds an unsafe path before anything is written. Templates
+  // can share a merged file, so each one is planned again on what the one before it wrote.
   const plans: UpdatePlan[] = loaded.map((l) => planUpdate(root, l.recorded, l.next));
 
   const verb = dryRun ? "would " : "";
   let unresolved = false;
+  const next = [...list];
   loaded.forEach((l, i) => {
-    const plan = plans[i] as UpdatePlan;
+    const plan =
+      dryRun || i === 0 ? (plans[i] as UpdatePlan) : planUpdate(root, l.recorded, l.next);
     const from = versionOf(l.recorded.version, l.recorded.ref);
     const to = versionOf(l.next.meta.version, l.ref);
     io.stdout(`update: ${l.recorded.name} ${from} -> ${to}${dryRun ? " (dry run)" : ""}\n`);
@@ -261,12 +265,8 @@ async function updateCommand(
       else unresolved = true;
     }
     if (plan.actions.length === 0 && plan.conflicts.length === 0) io.stdout("  up to date\n");
-  });
-  if (dryRun) return unresolved ? 1 : 0;
+    if (dryRun) return;
 
-  const next = [...list];
-  loaded.forEach((l, i) => {
-    const plan = plans[i] as UpdatePlan;
     for (const action of plan.actions) applyAction(root, action);
     if (force) for (const c of plan.conflicts) if (c.force) applyAction(root, c.force);
     const { files, entries } = force ? plan.forced : plan;
@@ -280,9 +280,11 @@ async function updateCommand(
       files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))),
       ...(Object.keys(entries).length > 0 && { entries }),
     };
+    // Recorded after each template, so a failure later leaves the manifest true to the files.
+    mkdirSync(join(root, ".agents"), { recursive: true });
+    writeFileSync(manifestFile, stringify({ ...manifest, templates: next }));
   });
-  mkdirSync(join(root, ".agents"), { recursive: true });
-  writeFileSync(manifestFile, stringify({ ...manifest, templates: next }));
+  if (dryRun) return unresolved ? 1 : 0;
   io.stdout(
     "Next: run agents-setup sync to apply it; changed hooks, MCP servers and plugins wait for approval again.\n",
   );

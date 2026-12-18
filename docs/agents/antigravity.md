@@ -46,8 +46,10 @@ lets the call through, and a bug in the runner itself denies the call instead of
 A missing runner or a missing `node` lets the call through, as for the other agents.
 
 Secret files are kept from `read_file`, `write_file` and `edit_file` by a `PreToolUse` hook
-that runs the agents-setup runner and checks `toolCall.args.Path`. It decides when the file
-is touched, so exceptions need no `sync`.
+that runs the agents-setup runner and checks `toolCall.args.Path`, and any other string
+argument whose name holds "path" or "file", since only `read_file` was checked live. It
+decides when the file is touched, so exceptions need no `sync`. If the runner cannot read
+its spec or the tool call, it blocks the call, unlike the other hooks, which let it through.
 
 Antigravity's own permissions live in the global `~/.gemini/config/`, so nothing is written
 for them; your `permissions.yaml` rules reach the agent through the secret-file hook.
