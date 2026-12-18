@@ -28,7 +28,7 @@ import {
   type TemplateFile,
 } from "../core/template.js";
 import { validateLayers } from "../core/validate.js";
-import { mergeable, mergeEntries } from "../core/yaml-merge.js";
+import { mergeable, mergeEntries, templateEntries } from "../core/yaml-merge.js";
 import type { Io } from "../io.js";
 import { CommandError } from "./pipeline.js";
 
@@ -152,6 +152,7 @@ export async function addCommand(
   if (dryRun) return 0;
 
   const kept = new Set(plan.kept);
+  const entries = templateEntries(template.files);
   const entry = {
     name: template.meta.name,
     source: recordedSource(source, cwd, root),
@@ -164,6 +165,7 @@ export async function addCommand(
         .sort()
         .map((path) => [path, sha256(template.files[path]?.data ?? "")]),
     ),
+    ...(Object.keys(entries).length > 0 && { entries }),
   };
   // Adding the same source to the same layer again replaces its entry.
   const others = (Array.isArray(manifest.templates) ? manifest.templates : []).filter(

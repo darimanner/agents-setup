@@ -21,6 +21,7 @@ import {
   type Template,
   TemplateError,
 } from "../core/template.js";
+import { templateEntries } from "../core/yaml-merge.js";
 import type { Io } from "../io.js";
 import { VERSION } from "../version.js";
 import { CommandError } from "./pipeline.js";
@@ -109,6 +110,7 @@ export async function initCommand(
 
   const version = values.template === undefined ? VERSION : template.meta.version;
   const recorded = [...plan.write, ...plan.same].sort();
+  const entries = templateEntries(template.files);
   const manifest = {
     version: 1,
     templates: [
@@ -120,6 +122,7 @@ export async function initCommand(
         files: Object.fromEntries(
           recorded.map((path) => [path, sha256(template.files[path]?.data ?? "")]),
         ),
+        ...(Object.keys(entries).length > 0 && { entries }),
       },
     ],
   };

@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { parse } from "yaml";
 import { isRecord } from "./formats/common.js";
-import { stableStringify } from "./stable.js";
+import { sha256, stableStringify } from "./stable.js";
 import { editYaml, type YamlEdit } from "./yaml-edit.js";
 
 /** Layer files whose entries merge by name, by file name: the top-level key and the entry kind. */
@@ -15,6 +15,44 @@ const MERGED: Record<string, { key: string; kind: string }> = {
 export function mergeable(path: string): boolean {
   const parts = path.split("/");
   return parts.at(-2) === ".agents" && Object.hasOwn(MERGED, parts.at(-1) ?? "");
+}
+
+export const entryHash = (value: unknown) => sha256(stableStringify(value));
+
+/**
+ * The entries of a mergeable file by key `<path>#<name>` (plugins: `<path>#<agent>/<name>`).
+ * The full path, not the file name, so nested layers do not collide.
+ */
+export function entryValues(path: string, text: string): Record<string, unknown> {
+  const spec = MERGED[basename(path)];
+  const out: Record<string, unknown> = {};
+  if (!spec) return out;
+  let data: Record<string, unknown> | undefined;
+  try {
+    data = section(text, spec.key);
+  } catch {
+    return out;
+  }
+  if (spec.key === "plugins") {
+    for (const [agent, list] of Object.entries(data ?? {})) {
+      if (Array.isArray(list)) for (const p of list) out[`${path}#${agent}/${nameOf(p)}`] = p;
+    }
+  } else {
+    for (const [name, value] of Object.entries(data ?? {})) out[`${path}#${name}`] = value;
+  }
+  return out;
+}
+
+/** The manifest's `entries` for a template: a hash per entry of each of its mergeable files. */
+export function templateEntries(files: Record<string, { data: Buffer }>): Record<string, string> {
+  const hashes: Record<string, string> = {};
+  for (const [path, file] of Object.entries(files)) {
+    if (!mergeable(path)) continue;
+    for (const [key, value] of Object.entries(entryValues(path, file.data.toString("utf8")))) {
+      hashes[key] = entryHash(value);
+    }
+  }
+  return hashes;
 }
 
 export interface EntryMerge {
