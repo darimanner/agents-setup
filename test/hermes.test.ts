@@ -207,4 +207,20 @@ describe("hermes auto-sync", () => {
       expect(readFileSync(log, "utf8")).toBe("ran\nran\n");
     });
   }
+
+  // Hermes writes the top-level cwd before `extra`, which may carry a cwd of its own.
+  it("the entry reads the top-level cwd, not one inside extra", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-hermes-cwd-")));
+    writeFiles(root, { [autosyncPath("hermes")]: 'echo ran >> "$(dirname "$0")/ran.log"\n' });
+    const log = join(root, autosyncPath("hermes"), "../ran.log");
+    const { command } = hermesAutosyncEntry(root) as { command: string };
+    const fire = (cwd: string, inner: string) => {
+      const input = `{"hook_event_name": "${AUTOSYNC_EVENT}", "cwd": "${cwd}", "extra": {"cwd": "${inner}"}}`;
+      spawnSync("/bin/sh", ["-c", command], { input, encoding: "utf8" });
+    };
+    fire("/tmp", root);
+    expect(existsSync(log)).toBe(false);
+    fire(root, "/tmp");
+    expect(readFileSync(log, "utf8")).toBe("ran\n");
+  });
 });
