@@ -5,7 +5,13 @@ import { describe, expect, it } from "vitest";
 import { UnsafePathError } from "../src/core/apply.js";
 import { sha256 } from "../src/core/stable.js";
 import type { Template } from "../src/core/template.js";
-import { planUpdate, type RecordedTemplate } from "../src/core/template-update.js";
+import {
+  type Action,
+  type Conflict,
+  planUpdate,
+  type RecordedTemplate,
+} from "../src/core/template-update.js";
+import { entryHash, templateEntries } from "../src/core/yaml-merge.js";
 import { makeRepo } from "./helpers.js";
 
 const template = (files: Record<string, string>): Template => ({
@@ -31,6 +37,156 @@ const writeOf = (path: string, text: string) => ({
   path,
   data: Buffer.from(text),
   mode: 0o644,
+});
+
+/** As `recorded`, plus the entry hashes `add` and `init` write. */
+const recordedWithEntries = (applied: Record<string, string>) => ({
+  ...recorded(applied),
+  entries: templateEntries(template(applied).files),
+});
+
+const MCP = ".agents/mcp.yaml";
+const server = (name: string, url: string) => `  ${name}:\n    transport: http\n    url: ${url}\n`;
+const mcp = (...servers: string[]) => `servers:\n${servers.join("")}`;
+const editedText = (plan: { actions: Action[] }, path: string) => {
+  const action = plan.actions.find((a) => a.kind === "edit" && a.path === path);
+  return action?.kind === "edit" ? action.text : undefined;
+};
+const forcedText = (plan: { conflicts: Conflict[] }) => {
+  const force = plan.conflicts.find((c) => c.force?.kind === "edit")?.force;
+  return force?.kind === "edit" ? force.text : undefined;
+};
+
+describe("planUpdate: merged entries", () => {
+  const old = mcp(server("docs", "https://a"));
+
+  it("updates an entry the project has not touched and keeps its own text", () => {
+    const project = `# ours\n${mcp(server("docs", "https://a"), "  # mine\n", server("mine", "https://m"))}`;
+    const root = makeRepo({ [MCP]: project });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({ [MCP]: old }),
+      template({ [MCP]: mcp(server("docs", "https://b")) }),
+    );
+    expect(plan.conflicts).toEqual([]);
+    const text = editedText(plan, MCP) ?? "";
+    expect(text).toContain("url: https://b");
+    expect(text).toContain("# ours\n");
+    expect(text).toContain("  # mine\n");
+    expect(text).toContain(server("mine", "https://m"));
+    expect(plan.entries).toEqual({
+      ".agents/mcp.yaml#docs": entryHash({ transport: "http", url: "https://b" }),
+    });
+  });
+
+  it("reports an edited entry and lets --force overwrite it, while the rest is applied", () => {
+    const root = makeRepo({ [MCP]: mcp(server("docs", "https://mine")) });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({ [MCP]: old }),
+      template({ [MCP]: mcp(server("docs", "https://b"), server("db", "https://d")) }),
+    );
+    expect(plan.conflicts).toMatchObject([
+      { path: MCP, message: 'MCP server "docs": edited in the project' },
+    ]);
+    expect(editedText(plan, MCP)).toContain("db:");
+    expect(editedText(plan, MCP)).toContain("url: https://mine");
+    expect(forcedText(plan)).toContain("url: https://b");
+    // The conflicted entry keeps the hash it had.
+    expect(plan.entries[".agents/mcp.yaml#docs"]).toBe(
+      entryHash({ transport: "http", url: "https://a" }),
+    );
+  });
+
+  it("adds a new entry without touching the user's comments", () => {
+    const project = `# header\n${mcp(server("docs", "https://a"))}# footer\n`;
+    const root = makeRepo({ [MCP]: project });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({ [MCP]: old }),
+      template({ [MCP]: mcp(server("docs", "https://a"), server("db", "https://d")) }),
+    );
+    const text = editedText(plan, MCP) ?? "";
+    expect(text.startsWith("# header\n")).toBe(true);
+    expect(text).toContain("db:");
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it("without recorded hashes (a 1.2 template) updates only what is identical or absent", () => {
+    const root = makeRepo({ [MCP]: mcp(server("docs", "https://a")) });
+    const plan = planUpdate(
+      root,
+      recorded({ [MCP]: old }),
+      template({ [MCP]: mcp(server("docs", "https://b"), server("db", "https://d")) }),
+    );
+    expect(plan.conflicts).toMatchObject([
+      { message: 'MCP server "docs": differs from the template\'s version' },
+    ]);
+    expect(editedText(plan, MCP)).toContain("db:");
+    expect(editedText(plan, MCP)).toContain("url: https://a");
+  });
+
+  it("deletes an entry the template removed when unchanged, and keeps it when edited", () => {
+    const both = mcp(server("docs", "https://a"), server("db", "https://d"));
+    const unchanged = planUpdate(
+      makeRepo({ [MCP]: both }),
+      recordedWithEntries({ [MCP]: both }),
+      template({ [MCP]: old }),
+    );
+    expect(editedText(unchanged, MCP)).not.toContain("db:");
+    expect(unchanged.entries).not.toHaveProperty([".agents/mcp.yaml#db"]);
+    const edited = planUpdate(
+      makeRepo({ [MCP]: mcp(server("docs", "https://a"), server("db", "https://mine")) }),
+      recordedWithEntries({ [MCP]: both }),
+      template({ [MCP]: old }),
+    );
+    expect(edited.conflicts).toMatchObject([
+      { message: 'MCP server "db": removed from the template but edited here' },
+    ]);
+    expect(editedText(edited, MCP)).toBeUndefined();
+    expect(forcedText(edited)).not.toContain("db:");
+  });
+
+  it("does not bring back an entry the project deleted", () => {
+    const both = mcp(server("docs", "https://a"), server("db", "https://d"));
+    const root = makeRepo({ [MCP]: old });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({ [MCP]: both }),
+      template({ [MCP]: mcp(server("docs", "https://a"), server("db", "https://d2")) }),
+    );
+    expect(plan.conflicts).toMatchObject([{ message: 'MCP server "db": deleted in the project' }]);
+    expect(editedText(plan, MCP)).toBeUndefined();
+    expect(forcedText(plan)).toContain("db:");
+  });
+
+  it("updates a plugin by agent and name", () => {
+    const path = ".agents/plugins.yaml";
+    const plugins = (marketplace: string) =>
+      `plugins:\n  claude-code:\n    - name: mine\n    - name: sp\n      marketplace: ${marketplace}\n`;
+    const root = makeRepo({ [path]: plugins("m1") });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({
+        [path]: "plugins:\n  claude-code:\n    - name: sp\n      marketplace: m1\n",
+      }),
+      template({ [path]: "plugins:\n  claude-code:\n    - name: sp\n      marketplace: m2\n" }),
+    );
+    expect(plan.conflicts).toEqual([]);
+    expect(editedText(plan, path)).toBe(plugins("m2"));
+  });
+
+  it("reports a layout it cannot edit in place as one conflict for the file", () => {
+    const root = makeRepo({ [MCP]: "servers: { docs: { transport: http, url: 'https://a' } }\n" });
+    const plan = planUpdate(
+      root,
+      recordedWithEntries({ [MCP]: old }),
+      template({ [MCP]: mcp(server("docs", "https://b")) }),
+    );
+    expect(plan.conflicts).toHaveLength(1);
+    expect(plan.conflicts[0]?.message).toContain("cannot be edited in place");
+    expect(plan.actions).toEqual([]);
+  });
 });
 
 describe("planUpdate: plain files", () => {

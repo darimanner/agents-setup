@@ -3,6 +3,7 @@ import { checkPath } from "./apply.js";
 import { layerPrefix } from "./load.js";
 import { sha256 } from "./stable.js";
 import { OWN, statForWrite, type Template } from "./template.js";
+import { mergeable, planEntries, templateEntries } from "./yaml-merge.js";
 
 /** A template item of `.agents/manifest.yaml`, as `add` and `init` wrote it. */
 export interface RecordedTemplate {
@@ -62,6 +63,24 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
   const plan: UpdatePlan = { actions: [], conflicts: [], files: {}, entries: {}, unchanged: [] };
   const prefix = layerPrefix(recorded.into ?? ".");
 
+  /** A mergeable file the project has: its entries are compared one by one, not the file. */
+  const mergeEntries = (path: string, project: string, current: Buffer, incoming: string) => {
+    const own = Object.fromEntries(
+      Object.entries(recorded.entries ?? {}).filter(([key]) => key.startsWith(`${path}#`)),
+    );
+    const merged = planEntries(path, current.toString("utf8"), incoming, own);
+    if (merged.text !== undefined)
+      plan.actions.push({ kind: "edit", path: project, text: merged.text });
+    const force: Action | undefined =
+      merged.forcedText === undefined
+        ? undefined
+        : { kind: "edit", path: project, text: merged.forcedText };
+    for (const { message } of merged.conflicts) {
+      plan.conflicts.push({ path: project, message, ...(force && { force }) });
+    }
+    Object.assign(plan.entries, merged.hashes);
+  };
+
   for (const [path, file] of Object.entries(next.files)) {
     const project = prefix + path;
     const found = find(checkPath(root, project, []));
@@ -79,7 +98,10 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
       if (old !== undefined) plan.files[path] = old;
     };
 
-    if (found.kind === "other") {
+    if (mergeable(path) && found.kind === "file") {
+      mergeEntries(path, project, found.data, file.data.toString("utf8"));
+      plan.files[path] = incoming;
+    } else if (found.kind === "other") {
       plan.conflicts.push({ path: project, message: "exists but is not a regular file" });
       if (old !== undefined) plan.files[path] = old;
     } else if (OWN.test(path)) {
@@ -92,6 +114,7 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
       if (old === undefined) {
         plan.actions.push(write);
         plan.files[path] = incoming;
+        if (mergeable(path)) Object.assign(plan.entries, templateEntries({ [path]: file }));
       } else {
         conflict("deleted in the project");
       }
@@ -115,7 +138,10 @@ export function planUpdate(root: string, recorded: RecordedTemplate, next: Templ
     const project = prefix + path;
     const found = find(checkPath(root, project, []));
     const remove: Action = { kind: "delete", path: project };
-    if (found.kind === "file" && sha256(found.data) === old) {
+    if (mergeable(path)) {
+      // The file stays, since it may hold the project's own entries; the template's go.
+      if (found.kind === "file") mergeEntries(path, project, found.data, "");
+    } else if (found.kind === "file" && sha256(found.data) === old) {
       plan.actions.push(remove);
     } else if (found.kind === "file") {
       plan.conflicts.push({
