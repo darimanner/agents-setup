@@ -21,9 +21,11 @@ Rules: Antigravity drops a rule in `.agents/rules/` that has no `trigger` in its
 frontmatter, without a message, and scans a rules folder one level deep. agents-setup
 therefore writes copies with `trigger: always_on`, or `trigger: glob` and a comma-separated
 `globs` string when the rule has `paths`, and registers the folder once in `.agents/rules.json`
-(`entries`). A nested layer's rules go through the same file, with their folder in the globs.
-A rule whose glob holds a comma is skipped with a warning, since a comma-separated list cannot
-say it. A `trigger` key in your own rule file is accepted and ignored.
+(`entries`). Antigravity matches globs against absolute paths, so each glob gets a `**/`
+prefix (`src/**/*.ts` becomes `**/src/**/*.ts`). A nested layer's rules go through the same
+file, with their folder in the globs. A rule whose glob holds a comma is skipped with a
+warning, since a comma-separated list cannot say it. A `trigger` key in your own rule file is
+accepted and ignored.
 
 MCP servers: stdio servers get `command`, `args` and `env`; an `env` entry that is only
 `${NAME}` is left out, because the server inherits the agent's environment. Remote servers
@@ -53,8 +55,24 @@ for them; your `permissions.yaml` rules reach the agent through the secret-file 
 The Antigravity App ignores workspace hooks in Restricted Mode until every folder is
 trusted, so the secret-file hook and auto-sync do nothing there before that.
 
+## Checked live
+
+With `agy` 1.5.31 on December 19, 2026, in a scratch repo with a nested layer:
+
+- A rule without `paths` (`always_on`) reached the model, and one added after the install
+  was picked up by the auto-sync `SessionStart` hook in the next session.
+- The MCP server in the project's `.agents/mcp_config.json` was available to the agent,
+  although `agy mcp list` shows only global servers.
+- The secret-file hook denied a `read_file` call with the reason in its message.
+
+Not confirmed: rules with `paths` (`trigger: glob`) did not apply in `agy -p` print mode,
+neither when the agent read nor when it edited a matching file, and not for a `**/*` glob
+either. Antigravity's own documentation describes `glob` as a trigger, so the adapter writes
+it; whether the App and the IDE apply it has to be checked there.
+
 ## Limits
 
+- Path-scoped rules may not apply in the CLI's print mode (see above).
 - Secret files are `partial`: `run_command` can still `cat` a file, and MCP tools are not
   covered.
 - agents-setup never writes a file tracked by git. If your team commits `.agents/rules.json`,

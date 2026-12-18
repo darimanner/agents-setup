@@ -34,12 +34,14 @@ describe("antigravity adapter: rules", () => {
     });
   });
 
+  // Antigravity matches globs against absolute paths, so a repo-relative glob needs `**/`.
   it("gives a rule with paths trigger glob and one quoted comma-separated value", () => {
     const { operations } = planWith(antigravity, {
-      ".agents/rules/ts.md": '---\npaths: ["src/**/*.{ts,tsx}", "*.css"]\n---\n- Types.\n',
+      ".agents/rules/ts.md":
+        '---\npaths: ["src/**/*.{ts,tsx}", "*.css", "**/*.py"]\n---\n- Types.\n',
     });
     expect(content(operations, `${RULES}/ts.md`)).toContain(
-      '---\ntrigger: glob\nglobs: "src/**/*.ts,src/**/*.tsx,*.css"\n---\n',
+      '---\ntrigger: glob\nglobs: "**/src/**/*.ts,**/src/**/*.tsx,**/*.css,**/*.py"\n---\n',
     );
   });
 
@@ -48,7 +50,7 @@ describe("antigravity adapter: rules", () => {
       "web/app/.agents/rules/react.md": "- Hooks.\n",
     });
     expect(content(operations, `${RULES}/web__app__react.md`)).toContain(
-      'trigger: glob\nglobs: "web/app/**"\n',
+      'trigger: glob\nglobs: "**/web/app/**"\n',
     );
   });
 

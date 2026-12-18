@@ -64,8 +64,10 @@ function rulePath(rule: Rule): string {
 
 /** The rule as Antigravity reads it, or why it cannot be written. */
 function ruleContent(rule: Rule): { content: string } | { problem: string } {
-  const globs = (rootPaths(rule) ?? []).flatMap(expandBraces);
-  const comma = globs.find((glob) => glob.includes(","));
+  const expanded = (rootPaths(rule) ?? []).flatMap(expandBraces);
+  // Antigravity matches globs against absolute paths, so a repo-relative glob needs `**/`.
+  const globs = expanded.map((glob) => (glob.startsWith("**/") ? glob : `**/${glob}`));
+  const comma = expanded.find((glob) => glob.includes(","));
   if (comma !== undefined) {
     return {
       problem: `Rule "${rule.name}" is skipped: its glob "${comma}" holds a comma, which Antigravity globs cannot express`,
