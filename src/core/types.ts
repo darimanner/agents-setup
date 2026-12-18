@@ -1,11 +1,5 @@
 export type AgentId =
-  | "claude-code"
-  | "codex"
-  | "opencode"
-  | "hermes"
-  | "grok-build"
-  | "copilot"
-  | "antigravity";
+  "claude-code" | "codex" | "opencode" | "hermes" | "grok-build" | "copilot" | "antigravity";
 
 export const AGENT_IDS: readonly AgentId[] = [
   "claude-code",
