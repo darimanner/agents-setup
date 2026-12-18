@@ -12,6 +12,11 @@ export interface MergedFile {
   keys: Record<string, string>;
   /** `JSON.stringify(key)` -> item id -> hash of the array item agents-setup owns. */
   items: Record<string, Record<string, string>>;
+  /**
+   * `JSON.stringify(key)` of each parent object agents-setup created, the only ones it prunes
+   * once empty. Absent in states from 1.1 and earlier, which prune every emptied parent.
+   */
+  parents?: string[];
 }
 
 export interface AgentState {

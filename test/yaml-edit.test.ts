@@ -52,14 +52,24 @@ describe("editYaml", () => {
     expect(out).toBe(`# ${M}\nhooks:\n  stop:\n    - 1\nz: 1\n`);
   });
 
-  it("deletes a key with its marker and prunes the parent it emptied", () => {
+  it("deletes a key with its marker", () => {
     const added = editYaml(
       "a: 1\n",
       [{ kind: "set", key: ["mcp_servers", "docs"], value: { url: "u" } }],
       M,
     );
-    const out = editYaml(added as string, [{ kind: "delete", key: ["mcp_servers", "docs"] }], M);
+    const out = editYaml(added as string, [{ kind: "delete", key: ["mcp_servers"] }], M);
     expect(out).toBe("a: 1\n");
+  });
+
+  it("leaves a parent the deletion emptied as {}", () => {
+    const added = editYaml(
+      "hooks: {}\nz: 1\n",
+      [{ kind: "set", key: ["hooks", "stop"], value: [1] }],
+      M,
+    );
+    const out = editYaml(added as string, [{ kind: "delete", key: ["hooks", "stop"] }], M);
+    expect(out).toBe("hooks: {}\nz: 1\n");
   });
 
   it("replaces, removes and appends list items around the user's", () => {

@@ -145,6 +145,46 @@ describe("merge-json keys", () => {
     expect(json(root, ".mcp.json")).toEqual({ mcpServers: { mine: { command: "x" } } });
   });
 
+  it("keeps an empty map the user wrote when removing its key", () => {
+    const mine = '{\n  "a": 1,\n  "hooks": {}\n}\n';
+    const root = makeRepo({ "hooks.json": mine });
+    const first = applyPlan(
+      root,
+      plan([item("hooks.json", ["hooks", "stop"], "x", { command: "x" })]),
+      undefined,
+      options(),
+    );
+    expect(json(root, "hooks.json").hooks.stop).toEqual([{ command: "x" }]);
+    applyPlan(root, plan([]), first.state, options());
+    expect(raw(root, "hooks.json")).toBe(mine);
+  });
+
+  it("still prunes a parent it created", () => {
+    const root = makeRepo({ "hooks.json": '{"a": 1}' });
+    const first = applyPlan(
+      root,
+      plan([key("hooks.json", ["hooks", "stop", "x"], { command: "x" })]),
+      undefined,
+      options(),
+    );
+    applyPlan(root, plan([]), first.state, options());
+    expect(json(root, "hooks.json")).toEqual({ a: 1 });
+  });
+
+  it("prunes every emptied parent for a state recorded before parents were tracked", () => {
+    const root = makeRepo({ "hooks.json": '{"a": 1, "hooks": {}}' });
+    const first = applyPlan(
+      root,
+      plan([key("hooks.json", ["hooks", "stop"], { command: "x" })]),
+      undefined,
+      options(),
+    );
+    const record = first.state.merged["hooks.json"];
+    if (record) delete record.parents;
+    applyPlan(root, plan([]), first.state, options());
+    expect(json(root, "hooks.json")).toEqual({ a: 1 });
+  });
+
   it("holds unapproved merge operations", () => {
     const root = makeRepo({});
     const approval: ApprovalItem = {
@@ -314,6 +354,19 @@ describe("a YAML config outside the repo", () => {
     expect(backups.some((p) => String(p).endsWith("config.yaml"))).toBe(true);
     applyPlan(root, plan([]), state, options({ external: [file] }));
     expect(readFileSync(file, "utf8")).toBe(MINE);
+  });
+
+  it("keeps the user's empty hooks: {} on uninstall", () => {
+    const root = makeRepo({});
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-hermes-")));
+    const file = join(home, "config.yaml");
+    const mine = "model: hermes-4\nhooks: {}\n";
+    writeFileSync(file, mine);
+    const op = item(file, ["hooks", "on_session_start"], "a", { command: "sync" });
+    const { state } = applyPlan(root, plan([op]), undefined, options({ external: [file] }));
+    expect(readFileSync(file, "utf8")).toContain("command: sync");
+    applyPlan(root, plan([]), state, options({ external: [file] }));
+    expect(readFileSync(file, "utf8")).toBe(mine);
   });
 
   it("writes through a link instead of replacing it", () => {

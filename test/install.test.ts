@@ -638,6 +638,17 @@ describe("copilot", () => {
     expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
     expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
     expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
+    expect(realpathSync(join(root, ".github/skills/ui"))).toBe(
+      realpathSync(join(root, "frontend/.agents/skills/ui")),
+    );
+    expect(
+      Object.values(json(root, HOOKS).hooks)
+        .flat()
+        .map((entry) => Object.keys(entry as object).sort()),
+    ).toEqual([
+      ["bash", "matcher", "timeoutSec", "type"],
+      ["bash", "timeoutSec", "type"],
+    ]);
     expect(
       existsSync(join(root, ".github/instructions/agents-setup/frontend__react.instructions.md")),
     ).toBe(true);
