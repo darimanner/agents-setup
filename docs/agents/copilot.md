@@ -20,6 +20,7 @@ agent on github.com reads only committed files, so it sees none of this.
 | `AGENTS.md`   | nothing to do: read natively                                       | yes, nested files apply to their folder   |
 | rules         | copies in `.github/instructions/agents-setup/*.instructions.md`    | yes, through `applyTo`                    |
 | skills        | root ones read natively; nested ones linked into `.github/skills/` | no, linked skills apply to the whole repo |
+| subagents     | `.claude/agents/<name>.md`, shared with Claude Code and Grok Build | no, nested ones apply to the whole repo   |
 | MCP servers   | `.github/mcp.json`                                                 | no, active for the whole project          |
 | hooks         | `.github/hooks/agents-setup.json`, through the shared runner       | yes, the runner filters edits by layer    |
 | plugins       | `enabledPlugins` and marketplaces in local settings                | no                                        |

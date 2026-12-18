@@ -13,6 +13,7 @@ for native `AGENTS.md` support.
 | `AGENTS.md`   | nothing to do: read natively                                                     | yes, loaded when Claude works in that folder                  |
 | rules         | read-only copies in `.claude/rules/agents-setup/`                                | yes, through `paths`; nested layers get their folder prefixed |
 | skills        | links in `<layer>/.claude/skills/<name>`                                         | yes, nested skills load when Claude works in that folder      |
+| subagents     | `.claude/agents/<name>.md`, shared with Copilot and Grok Build                   | no, nested ones apply to the whole repo                       |
 | MCP servers   | `.mcp.json`, enabled in `.claude/settings.local.json`                            | no, active for the whole project                              |
 | hooks         | `.claude/settings.local.json`, through `.agents/.state/bin/hook-claude-code.mjs` | yes, `after-edit` only fires for files in the hook's layer    |
 | plugins       | `enabledPlugins` (and `extraKnownMarketplaces`) in `.claude/settings.local.json` | no                                                            |

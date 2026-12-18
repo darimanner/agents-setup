@@ -20,6 +20,7 @@ untouched. Hooks and auto-sync run through a generated plugin,
 | `AGENTS.md`   | nothing to do: read natively                         | yes, loaded when OpenCode reads files in that folder       |
 | rules         | `instructions`: the rule files themselves, no copies | no: rules of the selected scopes are always loaded         |
 | skills        | nothing to do: OpenCode reads `.agents/skills/`      | only from the folder OpenCode starts in and the ones above |
+| subagents     | `.opencode/agents/<name>.md`, `mode: subagent`       | no, nested ones apply to the whole repo                    |
 | MCP servers   | `mcp`, with `${VAR}` turned into `{env:VAR}`         | no, active for the whole project                           |
 | hooks         | the agents-setup plugin, one spec file per hook      | yes, after-edit hooks fire for files in their layer        |
 | plugins       | `plugin`: npm packages, pinned when `version` is set | no                                                         |
