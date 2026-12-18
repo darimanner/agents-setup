@@ -9,6 +9,7 @@ import {
   installedAgents,
   loadState,
   openRepo,
+  type Prepared,
   pendingItems,
   prepare,
   printReport,
@@ -65,7 +66,16 @@ export async function syncCommand(values: SyncValues, cwd: string, io: Io): Prom
 
   let result = 0;
   for (const agent of agents) {
-    const prepared = prepare(repo, agent, recordedScopes(repo, agent, io, quiet));
+    let prepared: Prepared;
+    try {
+      prepared = prepare(repo, agent, recordedScopes(repo, agent, io, quiet));
+    } catch (error) {
+      // A clash or broken layer in one agent's plan must not stop the others.
+      if (!(error instanceof CommandError)) throw error;
+      io.stderr(`${agent}: ${error.message}\n`);
+      result = 1;
+      continue;
+    }
     const approved = prepared.previous?.approved ?? {};
     const pending = pendingItems(prepared.plan, approved);
 
