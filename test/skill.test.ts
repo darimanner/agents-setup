@@ -46,6 +46,13 @@ describe("skill install", () => {
     expect(result.stdout).toContain("Set up this project for me.");
   });
 
+  it("installs for Antigravity into its global config folder", async () => {
+    const result = await exec("skill", "install", "--agent", "antigravity");
+    expect(result.code).toBe(0);
+    const file = join(home, ".gemini/config/skills/agents-setup/SKILL.md");
+    expect(readFileSync(file, "utf8")).toBe(SOURCE);
+  });
+
   it("shares one copy between Codex and OpenCode", async () => {
     const result = await exec("skill", "install", "--agent", "codex", "--agent", "opencode");
     const dir = join(home, ".agents/skills/agents-setup");
