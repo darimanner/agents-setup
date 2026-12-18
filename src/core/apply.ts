@@ -231,6 +231,9 @@ export function applyPlan(
     const { path } = op;
     const prev = previous?.files[path]?.hash;
     const next = sha256(op.content);
+    const record = options.coOwned?.has(path)
+      ? { hash: next, shared: true as const }
+      : { hash: next };
     const stat = lstatOrUndefined(abs);
     if (stat && !stat.isFile()) {
       skip(path, NOT_OURS);
@@ -247,19 +250,20 @@ export function applyPlan(
       if (current !== prev && !others?.has(current)) {
         if (!options.force) {
           skip(path, "modified since last sync");
-          if (prev !== undefined) state.files[path] = { hash: prev };
+          const kept = previous?.files[path];
+          if (kept) state.files[path] = kept;
           return;
         }
         writer.backup(path, abs);
       }
       if (current === next) {
-        state.files[path] = { hash: next };
+        state.files[path] = record;
         return;
       }
     }
     writer.write(abs, op.content, op.readonly === true);
     report.written.push(path);
-    state.files[path] = { hash: next };
+    state.files[path] = record;
   }
 
   function applySymlink(op: Extract<Operation, { kind: "symlink" }>, abs: string): void {
@@ -321,7 +325,7 @@ export function applyPlan(
   }
 
   const planned = new Set(plan.operations.map((op) => op.path));
-  for (const [path, { hash }] of Object.entries(previous?.files ?? {})) {
+  for (const [path, { hash, shared }] of Object.entries(previous?.files ?? {})) {
     // Another agent still writes it: leave it to the last one.
     if (planned.has(path) || options.coOwned?.has(path)) continue;
     const abs = safe(path);
@@ -331,6 +335,8 @@ export function applyPlan(
     if (stat.isFile() && hashFile(abs) === hash) {
       writer.remove(abs);
       report.removed.push(path);
+    } else if (shared) {
+      skip(path, "changed since last sync, by you or another agent's sync; kept");
     } else {
       skip(path, "modified since last sync; kept");
     }

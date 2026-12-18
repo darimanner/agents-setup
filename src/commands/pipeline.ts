@@ -59,14 +59,16 @@ export function openRepo(cwd: string, io: Io): Repo {
 /** Agent ids as given, old ids replaced; each old id is named once. */
 export function canonicalAgents(ids: string[], io: Io): string[] {
   const told = new Set<string>();
-  return ids.map((id) => {
-    const canonical = canonicalAgent(id);
-    if (canonical !== id && !told.has(id)) {
+  const canonical = ids.map((id) => {
+    const to = canonicalAgent(id);
+    if (to !== id && !told.has(id)) {
       told.add(id);
-      io.stderr(`${id} is now ${canonical}\n`);
+      io.stderr(`${id} is now ${to}\n`);
     }
-    return canonical;
+    return to;
   });
+  // `--agent cursor --agent grok-build` names one agent twice.
+  return [...new Set(canonical)];
 }
 
 export function supportedAgents(): AgentId[] {
@@ -155,6 +157,17 @@ export function prepare(
     ...(syncOn && { autoSync: { cli: CLI } }),
     ...(allowGlobal && { allowGlobal }),
   });
+  // Layer `a/b` and layer `a__b` (or rule `b__x.md` in `a`) give the same flattened name.
+  const seen = new Set<string>();
+  for (const op of plan.operations) {
+    if (op.kind !== "write" && op.kind !== "symlink") continue;
+    if (seen.has(op.path)) {
+      throw new CommandError(
+        `Two items of the layers would be written to ${op.path}; nothing was installed. Rename one of the folders or files.`,
+      );
+    }
+    seen.add(op.path);
+  }
   // Shown with the report, since few people run validate before install.
   plan.warnings.unshift(
     ...diagnostics.filter((d) => d.level === "warning").map((d) => `${d.file}: ${d.message}`),

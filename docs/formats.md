@@ -64,8 +64,9 @@ warning.
 ## Names
 
 Rule file names, skill folders, subagent names, MCP server names and hook names end up in
-generated paths,
-so they use letters, digits, `.`, `_` and `-`, and start with a letter or digit.
+generated paths, so they use letters, digits, `.`, `_` and `-`, and start with a letter or
+digit. A nested layer's `/` becomes `__` in those paths, so `a/b` and a folder named `a__b`
+can clash; `install` and `sync` refuse two items that would land in one file.
 
 ## Skills
 
@@ -167,7 +168,8 @@ hooks:
 Each adapter maps the events to the agent's own names. An event the agent does not support
 is skipped with a warning; it is never approximated silently. A `before-tool` match is a
 regular expression over the tool name (`Read|Write`); `validate` rejects one that does not
-compile.
+compile. The syntax is JavaScript's, so inline flags such as `(?i)` are rejected: write
+`[Ss]hell` instead.
 
 ## Plugins
 
