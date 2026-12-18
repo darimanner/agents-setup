@@ -58,6 +58,12 @@ describe("loadLayers", () => {
     expect(load({ ".agents/README.md": "notes\n" }).diagnostics).toEqual([]);
   });
 
+  it("ignores a README in the subagents folder", () => {
+    const { contents, diagnostics } = load({ ".agents/agents/Readme.md": "notes\n" });
+    expect(diagnostics).toEqual([]);
+    expect(contents[0]?.agents).toEqual([]);
+  });
+
   it("warns about rules in subfolders", () => {
     const { contents, diagnostics } = load({ ".agents/rules/x/y.md": "x\n" });
     expect(contents[0]?.rules).toEqual([]);

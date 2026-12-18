@@ -1,5 +1,6 @@
 import { parse as parseToml } from "smol-toml";
 import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 import { claudeCode } from "../src/adapters/claude-code.js";
 import { codex } from "../src/adapters/codex.js";
 import { copilot } from "../src/adapters/copilot.js";
@@ -70,5 +71,17 @@ describe("subagents", () => {
     });
     expect(written(operations, ".claude/agents/ui.md")).toBeDefined();
     expect(warnings.join("\n")).toContain('Subagent "ui" from web');
+  });
+
+  // An agent may read frontmatter with a YAML 1.1 parser, where a bare yes is a boolean.
+  it.each([
+    [claudeCode, ".claude/agents/yes.md"],
+    [opencode, ".opencode/agents/yes.md"],
+  ] as [Adapter, string][])("quotes values YAML 1.1 reads as booleans in %#", (adapter, path) => {
+    const { operations } = planWith(adapter, {
+      ".agents/agents/yes.md": "---\nname: yes\ndescription: 'yes'\n---\nAgree.\n",
+    });
+    const head = (written(operations, path)?.content ?? "").split("---\n")[1] ?? "";
+    expect(parseYaml(head, { version: "1.1" }).description).toBe("yes");
   });
 });

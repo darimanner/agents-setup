@@ -545,7 +545,39 @@ describe("install for codex", () => {
   });
 });
 
+describe("generated names", () => {
+  it("refuses two items that map to one file", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "a/b/.agents/rules/x.md": "- One.\n",
+      "a__b/.agents/rules/x.md": "- Two.\n",
+    });
+    const install = await exec(root, ["install", "--agent", "claude-code", "--scope", "all"]);
+    expect(install.code).not.toBe(0);
+    expect(install.stderr).toContain(".claude/rules/agents-setup/a__b__x.md");
+    expect(existsSync(join(root, ".claude/rules/agents-setup/a__b__x.md"))).toBe(false);
+  });
+
+  it("counts names that differ only in case as one file, as macOS does", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "A/b/.agents/rules/x.md": "- One.\n",
+      "a__b/.agents/rules/x.md": "- Two.\n",
+    });
+    const install = await exec(root, ["install", "--agent", "claude-code", "--scope", "all"]);
+    expect(install.code).not.toBe(0);
+  });
+});
+
 describe("grok-build", () => {
+  it("runs an agent named twice through its alias once", async () => {
+    const root = makeRepo(REPO);
+    const args = ["--agent", "cursor", "--agent", "grok-build", "--yes"];
+    const install = await exec(root, ["install", ...args]);
+    expect(install.code).toBe(0);
+    expect(install.stdout.split("grok-build: scopes").length).toBe(2);
+  });
+
   it("writes .cursor files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo(REPO);
     // The old id still works, says so once, and records the new one.
@@ -707,7 +739,6 @@ describe("a subagent shared by several agents", () => {
       expect(install.stdout).not.toContain("not created by agents-setup");
     }
     const content = readFileSync(join(root, AGENT), "utf8");
-    // Uninstall in the reverse order of a different install sequence.
     const uninstallOrder = [...agents].reverse();
     for (const [i, agent] of uninstallOrder.entries()) {
       await exec(root, ["uninstall", "--agent", agent]);
@@ -716,6 +747,47 @@ describe("a subagent shared by several agents", () => {
       if (!last) expect(readFileSync(join(root, AGENT), "utf8")).toBe(content);
     }
     expect(SHARED).toEqual(expect.arrayContaining(agents));
+  });
+
+  const permutations = (items: string[]): string[][] =>
+    items.length <= 1
+      ? [items]
+      : items.flatMap((x, i) =>
+          permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((p) => [x, ...p]),
+        );
+
+  it.each(permutations(SHARED))(
+    "stays until the last uninstall of %s, %s, %s",
+    async (...order) => {
+      const root = makeRepo({
+        ...REPO,
+        ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n",
+      });
+      for (const agent of SHARED) {
+        await exec(root, ["install", "--agent", agent, "--yes", "--no-auto-sync"]);
+      }
+      for (const [i, agent] of order.entries()) {
+        const uninstall = await exec(root, ["uninstall", "--agent", agent]);
+        expect(uninstall.stdout).not.toContain("kept");
+        expect(existsSync(join(root, AGENT))).toBe(i < order.length - 1);
+      }
+    },
+  );
+
+  it("says another agent may have changed it when the first installer uninstalls last", async () => {
+    const root = makeRepo({
+      ...REPO,
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n",
+    });
+    await exec(root, ["install", "--agent", "claude-code", "--yes", "--no-auto-sync"]);
+    await exec(root, ["install", "--agent", "copilot", "--yes", "--no-auto-sync"]);
+    writeFiles(root, {
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nNew.\n",
+    });
+    await exec(root, ["sync", "--agent", "copilot"]);
+    await exec(root, ["uninstall", "--agent", "copilot"]);
+    const last = await exec(root, ["uninstall", "--agent", "claude-code"]);
+    expect(last.stdout).toContain("another agent's sync");
   });
 
   it("never touches a subagent file the user wrote", async () => {

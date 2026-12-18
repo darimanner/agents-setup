@@ -63,7 +63,7 @@ export const AUTOSYNC_EVENT = "on_session_start";
  * A `cwd` JSON escapes (a quote or backslash in the path) never matches, so nothing runs.
  */
 export function hermesAutosyncEntry(root: string): Record<string, unknown> {
-  const script = `d=$(sed -n 's/.*"cwd": *"\\([^"]*\\)".*/\\1/p' | head -n 1); case "$d/" in "$0"/*) sh "$0/${autosyncPath("hermes")}" </dev/null >/dev/null 2>&1;; esac; exit 0`;
+  const script = `d=$(grep -o '"cwd": *"[^"]*"' | head -n 1 | sed 's/.*"\\([^"]*\\)"$/\\1/'); case "$d/" in "$0"/*) sh "$0/${autosyncPath("hermes")}" </dev/null >/dev/null 2>&1;; esac; exit 0`;
   return { command: `sh -c ${shellQuote(script)} ${shellQuote(root)}`, timeout: 60 };
 }
 

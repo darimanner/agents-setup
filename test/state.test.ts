@@ -80,6 +80,9 @@ describe("migrateLegacyState", () => {
     const warning = migrateLegacyState(root);
     expect(warning).toContain(`${STATE}/cursor.json`);
     expect(warning).toContain(`${STATE}/grok-build.json`);
+    // Deleting a state file by hand orphans its files; an uninstall removes them.
+    expect(warning).toContain("agents-setup uninstall --agent grok-build");
+    expect(warning).toContain("npx agents-setup@1.1.0 uninstall --agent cursor");
     expect(readFileSync(join(root, STATE, "cursor.json"), "utf8")).toBe(legacy());
     expect(readFileSync(join(root, STATE, "grok-build.json"), "utf8")).toBe(newer);
   });

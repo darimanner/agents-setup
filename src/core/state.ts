@@ -24,8 +24,11 @@ export interface AgentState {
   agent: AgentId;
   scopes: string[];
   contentHash: string;
-  /** Written files -> hash of the content agents-setup wrote. */
-  files: Record<string, { hash: string }>;
+  /**
+   * Written files -> hash of the content agents-setup wrote. `shared`: another agent wrote
+   * it too, so a later change may be that agent's sync rather than the user's edit.
+   */
+  files: Record<string, { hash: string; shared?: true }>;
   /** Created symlinks -> their target. */
   symlinks: Record<string, string>;
   merged: Record<string, MergedFile>;
@@ -97,7 +100,8 @@ export function migrateLegacyState(root: string): string | undefined {
     const to = statePath(root, agent);
     const shown = (path: string) => relative(root, path);
     if (existsSync(to)) {
-      return `${shown(from)} and ${shown(to)} both exist, so neither was changed: delete the one of the install you no longer use`;
+      // 1.1.0 is the last release that knew the old ids, so only it can uninstall them.
+      return `${shown(from)} and ${shown(to)} both exist, so neither was changed. Remove one install with the CLI that made it: agents-setup uninstall --agent ${agent}, or npx agents-setup@1.1.0 uninstall --agent ${old}`;
     }
     const unreadable = `${shown(from)} could not be moved to ${shown(to)}: delete it and install ${agent} again`;
     let data: unknown;

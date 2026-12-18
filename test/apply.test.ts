@@ -199,7 +199,7 @@ describe("applyPlan co-owned files", () => {
     );
     expect(report.written).toEqual([]);
     expect(report.skipped).toEqual([]);
-    expect(state.files[PATH]).toEqual({ hash: sha256("v1\n") });
+    expect(state.files[PATH]).toEqual({ hash: sha256("v1\n"), shared: true });
   });
 
   it("updates a co-owned file left unmodified", () => {
@@ -212,7 +212,24 @@ describe("applyPlan co-owned files", () => {
     );
     expect(read(root, PATH)).toBe("v2\n");
     expect(report.written).toEqual([PATH]);
-    expect(state.files[PATH]).toEqual({ hash: sha256("v2\n") });
+    expect(state.files[PATH]).toEqual({ hash: sha256("v2\n"), shared: true });
+  });
+
+  it("says another agent may have changed a shared file it keeps on uninstall", () => {
+    const root = makeRepo({ [PATH]: "v1\n" });
+    const first = applyPlan(
+      root,
+      plan([write(PATH, "v1\n")]),
+      undefined,
+      options({ coOwned: coOwned("v1\n") }),
+    );
+    // The other agent synced a newer version, then was uninstalled.
+    writeFileSync(join(root, PATH), "v2\n");
+    const { report } = applyPlan(root, plan([]), first.state, options());
+    expect(read(root, PATH)).toBe("v2\n");
+    expect(report.skipped).toEqual([
+      { path: PATH, reason: "changed since last sync, by you or another agent's sync; kept" },
+    ]);
   });
 
   it("refuses a co-owned path the user edited", () => {
