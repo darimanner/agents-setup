@@ -551,7 +551,12 @@ describe("grok-build", () => {
     // The old id still works, says so once, and records the new one.
     const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
     expect(install.code).toBe(0);
-    expect(install.stdout.split("cursor is now grok-build").length).toBe(2);
+    expect(install.stderr.split("cursor is now grok-build").length).toBe(2);
+    expect(install.stdout).not.toContain("cursor is now");
+    // Agent mode parses this output, so notes and warnings stay out of it.
+    const list = await exec(root, ["approve", "--list", "--json", "--agent", "cursor"]);
+    expect(() => JSON.parse(list.stdout)).not.toThrow();
+    expect(list.stderr).toContain("cursor is now grok-build");
     expect(existsSync(join(root, ".agents/.state/grok-build.json"))).toBe(true);
     expect(existsSync(join(root, ".agents/.state/cursor.json"))).toBe(false);
     expect(install.stdout).toContain("  secret files: partial\n");
@@ -591,6 +596,12 @@ describe("grok-build", () => {
     const sync = await exec(root, ["sync"]);
     expect(sync.code).toBe(0);
     expect(existsSync(join(dir, "cursor.json"))).toBe(false);
+    // Both state files: the warning goes to stderr, so --json output still parses.
+    writeFiles(root, { ".agents/.state/cursor.json": "{}" });
+    const both = await exec(root, ["approve", "--list", "--json"]);
+    expect(() => JSON.parse(both.stdout)).not.toThrow();
+    expect(both.stderr).toContain("both exist");
+    rmSync(join(dir, "cursor.json"));
     expect(existsSync(join(dir, "bin/hook-cursor.mjs"))).toBe(false);
     expect(existsSync(join(dir, "bin/hook-grok-build.mjs"))).toBe(true);
     expect(JSON.stringify(json(root, ".cursor/hooks.json"))).toContain("hook-grok-build.mjs");

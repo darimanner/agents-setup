@@ -2,8 +2,9 @@
 
 Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`; the old id
 `cursor` still works on the command line and in `plugins.yaml`, and the CLI says
-`cursor is now grok-build`. An install made under `cursor` moves to the new id on the next
-command, approvals kept. The files stay where the editor reads them, under `.cursor/`.
+`cursor is now grok-build` on stderr. An install made under `cursor` moves to the new id,
+approvals kept, on the next `install`, `sync`, `approve` or `uninstall` (auto-sync runs one
+at the next session); `status` only reads, so it shows the install after that. The files stay where the editor reads them, under `.cursor/`.
 
 Verified on December 7, 2026 against the official docs, which now live at
 [docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok

@@ -49,7 +49,8 @@ export function openRepo(cwd: string, io: Io): Repo {
     );
   }
   const warning = migrateLegacyState(root);
-  if (warning) io.stdout(`warning: ${warning}\n`);
+  // stderr: `--json` output and quiet hook runs must stay clean.
+  if (warning) io.stderr(`warning: ${warning}\n`);
   const files = listRepoFiles(root);
   return { root, files, layers: discoverLayers(files) };
 }
@@ -61,7 +62,7 @@ export function canonicalAgents(ids: string[], io: Io): string[] {
     const canonical = canonicalAgent(id);
     if (canonical !== id && !told.has(id)) {
       told.add(id);
-      io.stdout(`${id} is now ${canonical}\n`);
+      io.stderr(`${id} is now ${canonical}\n`);
     }
     return canonical;
   });
