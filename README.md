@@ -95,9 +95,14 @@ npx agents-setup uninstall         # remove exactly what was written
 
 `--dry-run` shows what would change; `--yes` approves everything in the plan.
 
-Claude Code and Codex sync on their own. A session-start hook asks git whether any
-`AGENTS.md` or `.agents/` file changed, which takes milliseconds and needs neither Node nor
-the network, and runs `sync` only then. Turn it off with `install --no-auto-sync`.
+Every supported agent syncs on its own (Hermes Agent only with your consent). At session
+start a script asks git whether any `AGENTS.md` or `.agents/` file changed, which takes
+milliseconds and needs neither Node nor the network, and runs `sync` only then. Turn it
+off with `install --no-auto-sync`.
+
+npm has 1.1.0. Version 1.2 is a git tag only: to try it, clone the `v1.2.0` tag, run
+`npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
+next npm release is 2.0.0.
 
 Or with your agent, in plain words, once it has the skill
 (`npx agents-setup skill install --agent claude-code`):
