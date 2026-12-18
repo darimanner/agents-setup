@@ -161,12 +161,14 @@ export function prepare(
   const seen = new Set<string>();
   for (const op of plan.operations) {
     if (op.kind !== "write" && op.kind !== "symlink") continue;
-    if (seen.has(op.path)) {
+    // Lowercased: on macOS and Windows names that differ only in case are one file.
+    const key = op.path.toLowerCase();
+    if (seen.has(key)) {
       throw new CommandError(
-        `Two items of the layers would be written to ${op.path}; nothing was installed. Rename one of the folders or files.`,
+        `Two items of the layers would be written to ${op.path}; nothing was changed. Rename one of the folders or files.`,
       );
     }
-    seen.add(op.path);
+    seen.add(key);
   }
   // Shown with the report, since few people run validate before install.
   plan.warnings.unshift(

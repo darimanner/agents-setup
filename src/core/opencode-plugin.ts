@@ -156,7 +156,8 @@ export default {
         // A subagent's first prompt comes before its session.created event: ask for the session.
         let parent;
         try {
-          const info = await ctx.session.get({ sessionID: e.sessionID });
+          const timeout = new Promise((done) => setTimeout(done, 2000).unref());
+          const info = await Promise.race([ctx.session.get({ sessionID: e.sessionID }), timeout]);
           parent = info && info.parentID;
         } catch {}
         if (parent) {

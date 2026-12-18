@@ -59,7 +59,7 @@ describe("loadLayers", () => {
   });
 
   it("ignores a README in the subagents folder", () => {
-    const { contents, diagnostics } = load({ ".agents/agents/README.md": "notes\n" });
+    const { contents, diagnostics } = load({ ".agents/agents/Readme.md": "notes\n" });
     expect(diagnostics).toEqual([]);
     expect(contents[0]?.agents).toEqual([]);
   });

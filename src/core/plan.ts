@@ -2,7 +2,15 @@ import type { AgentId } from "./types.js";
 
 /** What an adapter asks the apply step to do. Paths are repo-relative POSIX paths. */
 export type Operation =
-  | { kind: "write"; path: string; content: string; readonly?: boolean; approval?: string }
+  | {
+      kind: "write";
+      path: string;
+      content: string;
+      readonly?: boolean;
+      approval?: string;
+      /** Other agents may write the same file (`.claude/agents/`). */
+      shared?: boolean;
+    }
   | { kind: "symlink"; path: string; target: string; approval?: string }
   /** Sets one owned key of a JSON object file. */
   | { kind: "merge-json"; path: string; key: string[]; value: unknown; approval?: string }

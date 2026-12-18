@@ -231,9 +231,10 @@ export function applyPlan(
     const { path } = op;
     const prev = previous?.files[path]?.hash;
     const next = sha256(op.content);
-    const record = options.coOwned?.has(path)
-      ? { hash: next, shared: true as const }
-      : { hash: next };
+    const record =
+      op.shared || options.coOwned?.has(path)
+        ? { hash: next, shared: true as const }
+        : { hash: next };
     const stat = lstatOrUndefined(abs);
     if (stat && !stat.isFile()) {
       skip(path, NOT_OURS);

@@ -45,7 +45,14 @@ export function subagentOps(
   const warnings: string[] = [];
   for (const agent of contents.flatMap((c) => c.agents)) {
     const target = path(agent.name);
-    operations.push({ kind: "write", path: target, content: render(agent), readonly: true });
+    const shared = target === claudeAgentPath(agent.name);
+    operations.push({
+      kind: "write",
+      path: target,
+      content: render(agent),
+      readonly: true,
+      ...(shared && { shared }),
+    });
     if (agent.layer !== ".") {
       warnings.push(
         `Subagent "${agent.name}" from ${agent.layer} is written to ${target}, so ${agentName} offers it in the whole repo`,

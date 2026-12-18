@@ -247,6 +247,26 @@ describe("OpenCode plugin", () => {
     expect(readFileSync(join(root, "stopped"), "utf8")).toBe("y\n");
   });
 
+  it("v2 still starts a session when looking it up fails", async () => {
+    const { root, mod } = await load([hook("session-start", "echo x >> started")]);
+    const { ctx, tool } = v2Context(root, []);
+    ctx.session.get = async () => {
+      throw new Error("SchemaError");
+    };
+    await mod.setup(ctx);
+    await tool.prompt({ sessionID: "s1", prompt: { text: "hi" } });
+    expect(readFileSync(join(root, "started"), "utf8")).toBe("x\n");
+  });
+
+  it("v2 does not let a stuck session lookup hold the prompt", async () => {
+    const { root, mod } = await load([hook("session-start", "echo x >> started")]);
+    const { ctx, tool } = v2Context(root, []);
+    ctx.session.get = () => new Promise(() => {});
+    await mod.setup(ctx);
+    await tool.prompt({ sessionID: "s1", prompt: { text: "hi" } });
+    expect(readFileSync(join(root, "started"), "utf8")).toBe("x\n");
+  }, 10000);
+
   it("runs the auto-sync script on session.created when it exists", async () => {
     const { root, mod } = await load([], { [autosyncPath("opencode")]: "touch synced\n" });
     const hooks: V1Hooks = await mod.server({ directory: root, worktree: root });

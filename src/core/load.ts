@@ -92,7 +92,11 @@ function loadLayer(
       const result = parseRule(layer, file, read(file));
       if (result.rule) content.rules.push(result.rule);
       diagnostics.push(...result.diagnostics);
-    } else if (parts[0] === "agents" && rel.endsWith(".md") && rel !== "agents/README.md") {
+    } else if (
+      parts[0] === "agents" &&
+      rel.endsWith(".md") &&
+      rel.toLowerCase() !== "agents/readme.md"
+    ) {
       if (parts.length > 2) {
         diagnostics.push(
           warning(file, "Subagents in subfolders are not loaded; move the file to agents/"),

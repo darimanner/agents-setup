@@ -557,6 +557,16 @@ describe("generated names", () => {
     expect(install.stderr).toContain(".claude/rules/agents-setup/a__b__x.md");
     expect(existsSync(join(root, ".claude/rules/agents-setup/a__b__x.md"))).toBe(false);
   });
+
+  it("counts names that differ only in case as one file, as macOS does", async () => {
+    const root = makeRepo({
+      ...REPO,
+      "A/b/.agents/rules/x.md": "- One.\n",
+      "a__b/.agents/rules/x.md": "- Two.\n",
+    });
+    const install = await exec(root, ["install", "--agent", "claude-code", "--scope", "all"]);
+    expect(install.code).not.toBe(0);
+  });
 });
 
 describe("grok-build", () => {
@@ -763,6 +773,22 @@ describe("a subagent shared by several agents", () => {
       }
     },
   );
+
+  it("says another agent may have changed it when the first installer uninstalls last", async () => {
+    const root = makeRepo({
+      ...REPO,
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n",
+    });
+    await exec(root, ["install", "--agent", "claude-code", "--yes", "--no-auto-sync"]);
+    await exec(root, ["install", "--agent", "copilot", "--yes", "--no-auto-sync"]);
+    writeFiles(root, {
+      ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nNew.\n",
+    });
+    await exec(root, ["sync", "--agent", "copilot"]);
+    await exec(root, ["uninstall", "--agent", "copilot"]);
+    const last = await exec(root, ["uninstall", "--agent", "claude-code"]);
+    expect(last.stdout).toContain("another agent's sync");
+  });
 
   it("never touches a subagent file the user wrote", async () => {
     const mine = "---\nname: reviewer\ndescription: mine\n---\nMine.\n";
