@@ -1,10 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { UnsafePathError } from "../src/core/apply.js";
 import { sha256 } from "../src/core/stable.js";
-import type { Template } from "../src/core/template.js";
+import { followsBranch, type Template, TemplateError, updateSource } from "../src/core/template.js";
 import {
   type Action,
   type Conflict,
@@ -12,7 +13,7 @@ import {
   type RecordedTemplate,
 } from "../src/core/template-update.js";
 import { entryHash, templateEntries } from "../src/core/yaml-merge.js";
-import { makeRepo } from "./helpers.js";
+import { makeRepo, writeFiles } from "./helpers.js";
 
 const template = (files: Record<string, string>): Template => ({
   meta: { name: "t" },
@@ -306,5 +307,41 @@ describe("planUpdate: plain files", () => {
     expect(() => planUpdate(root, recorded({}), template({ [RULE]: "new\n" }))).toThrow(
       UnsafePathError,
     );
+  });
+});
+
+describe("updateSource", () => {
+  it("swaps @ref and #ref and rejects a local folder", () => {
+    expect(updateSource("gh:o/r", "v2")).toBe("gh:o/r@v2");
+    expect(updateSource("gh:o/r/sub@v1", "v2")).toBe("gh:o/r/sub@v2");
+    expect(updateSource("https://h/r.git", "v2")).toBe("https://h/r.git#v2");
+    expect(updateSource("https://h/r.git#v1", "v2")).toBe("https://h/r.git#v2");
+    expect(updateSource("gh:o/r@v1")).toBe("gh:o/r@v1");
+    expect(() => updateSource("./tpl", "v2")).toThrow(TemplateError);
+    expect(() => updateSource("./tpl", "v2")).toThrow("--ref needs a git source");
+    expect(updateSource("./tpl")).toBe("./tpl");
+  });
+});
+
+describe("followsBranch", () => {
+  it("is true for no ref and for a branch, false for a tag and a commit", () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-branch-")));
+    writeFiles(dir, { "template.yaml": "name: t\n" });
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" };
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: dir, encoding: "utf8", env }).trim();
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one");
+    git("tag", "v1");
+    git("branch", "dev");
+    const sha = git("rev-parse", "HEAD");
+    const url = `file://${dir}`;
+    expect(followsBranch(url)).toBe(true);
+    expect(followsBranch(`${url}#main`)).toBe(true);
+    expect(followsBranch(`${url}#dev`)).toBe(true);
+    expect(followsBranch(`${url}#v1`)).toBe(false);
+    expect(followsBranch(`${url}#${sha}`)).toBe(false);
+    expect(followsBranch(dir)).toBe(false);
   });
 });
