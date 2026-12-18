@@ -60,8 +60,8 @@ adapter, it can use agent mode.
   - OpenCode: stop hooks in the interactive TUI (`opencode run` exits with the turn and
     never runs them), and whether a forked session with a `parentID` skips its hooks.
   - Grok Build, OpenCode 1, and Copilot in VS Code reading `.claude/agents/`.
-  - Antigravity App and IDE: glob rules did not apply in `agy -p`; the App and IDE are not
-    checked yet. The Claude Code plugin install in a live session.
+  - Antigravity: path-scoped (`glob`) rules did not apply in the CLI or the IDE. Find out
+    what makes them apply, or map them to another trigger.
 
 ### 2.0
 

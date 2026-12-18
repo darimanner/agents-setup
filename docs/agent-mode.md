@@ -43,8 +43,9 @@ The repo is also a Claude Code plugin marketplace that ships the same skill:
 ```
 
 It needs no Node and installs nothing into your home folder by hand; Claude Code keeps it
-up to date with the plugin. The manifests pass `claude plugin validate`; the install
-itself has not been run in a live session yet.
+up to date with the plugin. The manifests pass `claude plugin validate`, and
+`claude plugin marketplace add` plus `claude plugin install agents-setup@agents-setup`
+installed the skill, identical to the one in `skills/`, in a scratch Claude Code config.
 
 ## What you can ask
 
