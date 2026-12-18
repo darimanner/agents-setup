@@ -33,6 +33,8 @@ const SKILLS_DIR: Record<AgentId, () => string> = {
   hermes: () => join(process.env.HERMES_HOME ?? join(homedir(), ".hermes"), "skills"),
   "grok-build": () => join(homedir(), ".agents", "skills"),
   copilot: () => join(homedir(), ".agents", "skills"),
+  // Global discovery folder per agy's own docs (agy-customizations/SKILL.md).
+  antigravity: () => join(homedir(), ".gemini", "config", "skills"),
 };
 
 type Outcome = "installed" | "updated" | "up to date" | "conflict";
