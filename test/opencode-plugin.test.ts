@@ -48,7 +48,12 @@ const hook = (event: Hook["event"], command: string, match?: string, layer = "."
 });
 
 /** A fake v2 context that records registrations and replays events to subscribers. */
-function v2Context(root: string, events: { type: string }[]) {
+function v2Context(
+  root: string,
+  events: { type: string; data?: object }[],
+  parents: Record<string, string> = {},
+  gate: Promise<void> = new Promise((r) => setTimeout(r, 50)),
+) {
   const tool = {} as Record<"execute.before" | "execute.after" | "prompt", ToolHook>;
   const register = async (name: "execute.before" | "execute.after" | "prompt", fn: ToolHook) => {
     tool[name] = fn;
@@ -57,10 +62,19 @@ function v2Context(root: string, events: { type: string }[]) {
   const ctx = {
     location: { directory: root },
     tool: { hook: register },
-    session: { hook: register },
+    session: {
+      hook: register,
+      // OpenCode 2.5.1 takes an object and returns the session, with parentID for a subagent's.
+      get: async ({ sessionID }: { sessionID: string }) => ({
+        id: sessionID,
+        ...(parents[sessionID] && { parentID: parents[sessionID] }),
+      }),
+    },
     event: {
       subscribe: () =>
         (async function* () {
+          // Events follow the prompts that cause them.
+          await gate;
           yield* events;
         })(),
     },
@@ -184,6 +198,52 @@ describe("OpenCode plugin", () => {
     expect(readFileSync(join(root, "file.txt"), "utf8")).toBe("b.md\n");
     // v2 ends a turn with session.execution.succeeded; session.idle is v1's and is ignored.
     await settle();
+    expect(readFileSync(join(root, "stopped"), "utf8")).toBe("y\n");
+  });
+
+  it("v1 runs no start or stop for a subagent's session", async () => {
+    const { root, mod } = await load([
+      hook("session-start", "echo x >> started"),
+      hook("stop", "echo y >> stopped"),
+    ]);
+    const hooks: V1Hooks = await mod.server({ directory: root, worktree: root });
+    const created = (info: object) =>
+      hooks.event({ event: { type: "session.created", properties: { info } } });
+    const idle = (sessionID: string) =>
+      hooks.event({ event: { type: "session.idle", properties: { sessionID } } });
+    await created({ id: "main" });
+    await created({ id: "child", parentID: "main" });
+    await idle("child");
+    await idle("main");
+    expect(readFileSync(join(root, "started"), "utf8")).toBe("x\n");
+    expect(readFileSync(join(root, "stopped"), "utf8")).toBe("y\n");
+  });
+
+  it("v2 runs no start or stop for a subagent's session", async () => {
+    const { root, mod } = await load([
+      hook("session-start", "echo x >> started"),
+      hook("stop", "echo y >> stopped"),
+    ]);
+    let prompted = () => {};
+    // Live on 2.5.1 the child's prompt comes before its session.created event, so the
+    // prompt hook asks for the session; the event list only feeds the stop check.
+    const { ctx, tool } = v2Context(
+      root,
+      [
+        { type: "session.execution.succeeded", data: { sessionID: "child" } },
+        { type: "session.execution.succeeded", data: { sessionID: "main" } },
+      ],
+      { child: "main" },
+      new Promise((r) => {
+        prompted = r;
+      }),
+    );
+    await mod.setup(ctx);
+    await tool.prompt({ sessionID: "main", prompt: { text: "hi" } });
+    await tool.prompt({ sessionID: "child", prompt: { text: "task" } });
+    prompted();
+    await settle();
+    expect(readFileSync(join(root, "started"), "utf8")).toBe("x\n");
     expect(readFileSync(join(root, "stopped"), "utf8")).toBe("y\n");
   });
 

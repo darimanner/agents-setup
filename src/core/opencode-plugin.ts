@@ -116,17 +116,27 @@ function handlers(directory) {
   };
 }
 
+// A subagent's session has a parentID; it runs no session-start or stop of its own.
+// v1 nests the fields under properties (the session under info), v2 under data.
+const fields = (e) => (e && (e.properties || e.data)) || e || {};
+const sessionOf = (d) => d.sessionID || (d.info && d.info.id);
+const parentOf = (d) => d.parentID || (d.info && d.info.parentID);
+
 export default {
   id: "agents-setup",
   async server(input) {
     const h = handlers(input && input.directory);
+    const children = new Set();
     return {
       "tool.execute.before": async (i, o) => h.before(i && i.tool, o && o.args),
       "tool.execute.after": async (i) => h.after(i && i.tool, i && i.args),
       event: async (e) => {
         const type = e && e.event && e.event.type;
-        if (type === "session.created") await h.start();
-        else if (type === "session.idle") await h.stop();
+        const d = fields(e && e.event);
+        if (type === "session.created") {
+          if (parentOf(d)) children.add(sessionOf(d));
+          else await h.start();
+        } else if (type === "session.idle" && !children.has(sessionOf(d))) await h.stop();
       },
     };
   },
@@ -140,8 +150,19 @@ export default {
       // session.created can come before the subscription below starts, so a session starts
       // at its first prompt; the prompt waits, so a sync lands before skills are resolved.
       const started = new Set();
+      const children = new Set();
       await ctx.session.hook("prompt", async (e) => {
-        if (started.has(e.sessionID)) return;
+        if (started.has(e.sessionID) || children.has(e.sessionID)) return;
+        // A subagent's first prompt comes before its session.created event: ask for the session.
+        let parent;
+        try {
+          const info = await ctx.session.get({ sessionID: e.sessionID });
+          parent = info && info.parentID;
+        } catch {}
+        if (parent) {
+          children.add(e.sessionID);
+          return;
+        }
         started.add(e.sessionID);
         await h.start();
       });
@@ -149,7 +170,11 @@ export default {
       void (async () => {
         try {
           for await (const e of ctx.event.subscribe({ signal: controller.signal })) {
-            if (e.type === "session.execution.succeeded") await h.stop();
+            const d = fields(e);
+            if (e.type === "session.created" && parentOf(d)) children.add(sessionOf(d));
+            if (e.type === "session.execution.succeeded" && !children.has(sessionOf(d))) {
+              await h.stop();
+            }
           }
         } catch {}
       })();

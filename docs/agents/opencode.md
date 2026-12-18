@@ -51,8 +51,14 @@ OpenCode 1 calls `server`.
 - OpenCode 2 can create a session before a plugin's event subscription sees it, so
   session-start and auto-sync run when the session's first prompt arrives. The prompt
   waits for them, so a sync lands before the prompt's skills are resolved.
+- A subagent's session (one with a parent) runs no session-start, auto-sync or stop of its
+  own. OpenCode 2 sends a subagent's first prompt before its `session.created` event, so
+  the plugin asks OpenCode for the session's parent.
+- With `opencode run` (2.5.1) the `stop` hooks did not run in a live check: the process
+  exits as the turn ends. The interactive TUI was not checked.
 - Auto-sync runs the same check script as for other agents at session start; it never
-  blocks the session.
+  blocks the session. The plugin drops the script's output, so the note that asks you to
+  run `agents-setup sync` by hand (when the CLI is gone) does not show.
 - A missing runner, no `node`, a broken spec file or a hook that takes longer than 60
   seconds lets the call through.
 - The plugin reads the spec files at each call, so new, changed and removed hooks take
