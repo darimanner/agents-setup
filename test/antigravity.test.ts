@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { antigravity } from "../src/adapters/antigravity.js";
+import { run } from "../src/cli.js";
 import type { Operation } from "../src/core/plan.js";
-import { planWith } from "./helpers.js";
+import { makeRepo, planWith } from "./helpers.js";
 
 const RULES = ".agents/.state/antigravity/rules";
 const MCP = ".agents/mcp_config.json";
@@ -130,6 +133,131 @@ describe("antigravity adapter: MCP servers", () => {
   });
 });
 
+const HOOKS = ".agents/hooks.json";
+const RUNNER = ".agents/.state/bin/hook-antigravity.mjs";
+const hookEntries = (ops: Operation[]) =>
+  Object.fromEntries(
+    ops.flatMap((op) =>
+      op.kind === "merge-json" && op.path === HOOKS ? [[op.key.join("."), op]] : [],
+    ),
+  );
+const HOOK_YAML = (event: string, extra = "") =>
+  `hooks:\n  guard:\n    event: ${event}\n${extra}    command: ./check.sh\n`;
+
+describe("antigravity adapter: hooks", () => {
+  it("maps before-tool to PreToolUse with its matcher, or all tools", () => {
+    const { operations } = planWith(antigravity, {
+      ".agents/hooks.yaml": HOOK_YAML("before-tool", "    match: run_command\n"),
+      "web/.agents/hooks.yaml": HOOK_YAML("before-tool"),
+    });
+    const entries = hookEntries(operations);
+    const root = entries["agents-setup:.:guard"];
+    expect(root).toMatchObject({ approval: "hook:.:guard" });
+    expect(root?.kind === "merge-json" && root.value).toMatchObject({
+      PreToolUse: [{ matcher: "run_command", hooks: [{ type: "command", timeout: 60 }] }],
+    });
+    const nested = entries["agents-setup:web:guard"];
+    expect(nested?.kind === "merge-json" && nested.value).toMatchObject({
+      PreToolUse: [{ matcher: "*" }],
+    });
+    const command = JSON.stringify(root);
+    expect(command).toContain('\\"format\\":\\"antigravity\\"');
+    expect(command).toContain("./check.sh");
+  });
+
+  it("maps after-edit to PostToolUse on the edit tools", () => {
+    const { operations } = planWith(antigravity, {
+      ".agents/hooks.yaml": HOOK_YAML("after-edit", "    match: '*.py'\n"),
+    });
+    const entry = hookEntries(operations)["agents-setup:.:guard"];
+    expect(entry?.kind === "merge-json" && entry.value).toMatchObject({
+      PostToolUse: [{ matcher: "write_file|edit_file" }],
+    });
+  });
+
+  it.each([
+    ["session-start", "SessionStart"],
+    ["stop", "Stop"],
+  ])("maps %s to a flat %s list", (event, name) => {
+    const { operations } = planWith(antigravity, { ".agents/hooks.yaml": HOOK_YAML(event) });
+    const entry = hookEntries(operations)["agents-setup:.:guard"];
+    const value = entry?.kind === "merge-json" ? (entry.value as Record<string, unknown[]>) : {};
+    expect(value[name]).toHaveLength(1);
+    expect(value[name]?.[0]).toMatchObject({ type: "command", timeout: 60 });
+    expect(value[name]?.[0]).not.toHaveProperty("hooks");
+  });
+
+  it("denies secret files with the Antigravity format and says the level is partial", () => {
+    const plan = planWith(antigravity, {
+      ".agents/permissions.yaml": "read:\n  deny: ['vault/**']\n",
+    });
+    const entry = hookEntries(plan.operations)["agents-setup:secrets"];
+    expect(entry).not.toHaveProperty("approval");
+    expect(entry?.kind === "merge-json" && entry.value).toMatchObject({
+      PreToolUse: [{ matcher: "read_file|write_file|edit_file" }],
+    });
+    const command = JSON.stringify(entry);
+    expect(command).toContain('\\"event\\":\\"deny-read\\"');
+    expect(command).toContain('\\"format\\":\\"antigravity\\"');
+    expect(command).toContain("vault/**");
+    expect(plan.operations.find((o) => o.path === RUNNER)).toMatchObject({ kind: "write" });
+    expect(plan.readProtection).toBe("partial");
+    expect(plan.readProtectionFile).toBe(HOOKS);
+  });
+
+  it("registers auto-sync at session start only when it is on", () => {
+    const on = planWith(antigravity, { "AGENTS.md": "# Root\n" }, undefined, {
+      autoSync: { cli: "/x/main.js" },
+    });
+    const entry = hookEntries(on.operations)["agents-setup:auto-sync"];
+    const value = entry?.kind === "merge-json" ? (entry.value as Record<string, unknown[]>) : {};
+    expect(JSON.stringify(value.SessionStart)).toContain("autosync-antigravity.sh");
+    expect(on.operations.map((o) => o.path)).toContain(
+      ".agents/.state/bin/autosync-antigravity.sh",
+    );
+    const off = planWith(antigravity, { "AGENTS.md": "# Root\n" });
+    expect(hookEntries(off.operations)["agents-setup:auto-sync"]).toBeUndefined();
+  });
+
+  it("tells once that the App needs trusted folders for workspace hooks", () => {
+    const { warnings } = planWith(antigravity, { "AGENTS.md": "# Root\n" });
+    const trust = warnings.filter((w) => w.includes("Restricted Mode"));
+    expect(trust).toEqual([
+      "The Antigravity App ignores workspace hooks in Restricted Mode until every folder is trusted",
+    ]);
+  });
+
+  it("writes nothing outside the repo, since Antigravity permissions are global only", () => {
+    const { operations } = planWith(antigravity, {
+      ".agents/permissions.yaml": "read:\n  deny: ['vault/**']\n",
+    });
+    expect(operations.every((o) => !o.path.startsWith("/") && !o.path.startsWith("~"))).toBe(true);
+    expect(antigravity.externalFiles).toBeUndefined();
+  });
+});
+
+describe("antigravity install and uninstall", () => {
+  it("keeps the user's own hooks.json keys and removes only ours", async () => {
+    const root = makeRepo({
+      "AGENTS.md": "# Root\n",
+      ".agents/hooks.json": '{"mine":{"Stop":[{"type":"command","command":"echo hi"}]}}\n',
+    });
+    const io = { stdout: () => {}, stderr: () => {} };
+    expect(await run(["install", "--agent", "antigravity", "--yes"], io, root)).toBe(0);
+    const after = JSON.parse(readFileSync(join(root, HOOKS), "utf8"));
+    expect(Object.keys(after).sort()).toEqual([
+      "agents-setup:auto-sync",
+      "agents-setup:secrets",
+      "mine",
+    ]);
+    expect(after.mine).toEqual({ Stop: [{ type: "command", command: "echo hi" }] });
+    expect(await run(["uninstall", "--agent", "antigravity"], io, root)).toBe(0);
+    expect(JSON.parse(readFileSync(join(root, HOOKS), "utf8"))).toEqual({
+      mine: { Stop: [{ type: "command", command: "echo hi" }] },
+    });
+  });
+});
+
 describe("antigravity adapter: native files and plugins", () => {
   it("writes nothing for skills, subagents and AGENTS.md, and warns about nested ones", () => {
     const { operations, warnings } = planWith(antigravity, {
@@ -138,7 +266,8 @@ describe("antigravity adapter: native files and plugins", () => {
       ".agents/agents/reviewer.md": "---\nname: reviewer\ndescription: R\n---\nReview.\n",
       "web/.agents/skills/ui/SKILL.md": skill("ui"),
     });
-    expect(operations.filter((o) => !o.path.startsWith(".agents/.state/"))).toEqual([]);
+    const own = (path: string) => path.startsWith(".agents/.state/") || path === HOOKS;
+    expect(operations.filter((o) => !own(o.path))).toEqual([]);
     expect(warnings).toContain(
       'Skill "ui" from web is found only in sessions started in web or below',
     );

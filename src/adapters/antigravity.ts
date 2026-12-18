@@ -1,14 +1,56 @@
+import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { expandBraces } from "../core/glob.js";
+import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
+import { ruleSet } from "../core/permissions.js";
 import type { Operation } from "../core/plan.js";
 import { usedApprovals } from "../core/plan.js";
-import type { McpServer, Rule } from "../core/types.js";
+import type { Hook, McpServer, Rule } from "../core/types.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
 const NAME = "Antigravity";
 const RULES_JSON = ".agents/rules.json";
 const MCP = ".agents/mcp_config.json";
+const HOOKS = ".agents/hooks.json";
+const EDIT_TOOLS = "write_file|edit_file";
+
+const handler = (command: string) => ({ type: "command", command, timeout: 60 });
+/** PreToolUse and PostToolUse wrap their handlers in a matcher group; the others are flat. */
+const grouped = (event: string, matcher: string, command: string) => ({
+  [event]: [{ matcher, hooks: [handler(command)] }],
+});
+const flat = (event: string, command: string) => ({ [event]: [handler(command)] });
+
+/** One named hook of hooks.json; its stable key is what a later sync replaces. */
+const hookOp = (key: string, value: unknown, approval?: string): Operation => ({
+  kind: "merge-json",
+  path: HOOKS,
+  key: [key],
+  value,
+  ...(approval !== undefined && { approval }),
+});
+
+function hookValue(hook: Hook): unknown {
+  // The agent's hooks run in `.agents/`, which `git -C .` finds the repo from.
+  const command = runnerCommand("antigravity", ".", {
+    event: hook.event,
+    layer: hook.layer,
+    format: "antigravity",
+    ...(hook.match !== undefined && { match: hook.match }),
+    command: hook.command,
+  });
+  switch (hook.event) {
+    case "before-tool":
+      return grouped("PreToolUse", hook.match ?? "*", command);
+    case "after-edit":
+      return grouped("PostToolUse", EDIT_TOOLS, command);
+    case "session-start":
+      return flat("SessionStart", command);
+    case "stop":
+      return flat("Stop", command);
+  }
+}
 // Outside .agents/rules/, which Antigravity reads too but drops rules without `trigger` from.
 const RULES_DIR = ".agents/.state/antigravity/rules";
 
@@ -115,6 +157,15 @@ function plan(ctx: AdapterContext) {
         );
       }
     }
+    for (const hook of content.hooks) {
+      operations.push(
+        hookOp(
+          `agents-setup:${hook.layer}:${hook.name}`,
+          hookValue(hook),
+          approvalId("hook", hook.layer, hook.name),
+        ),
+      );
+    }
     for (const plugin of content.plugins) {
       if (plugin.agent !== "antigravity") continue;
       warnings.push(`Plugin "${plugin.name}" is skipped: ${NAME} plugins are not supported yet`);
@@ -130,9 +181,34 @@ function plan(ctx: AdapterContext) {
     });
   }
 
+  // Decided at read time by agents-setup's own runner, which only narrows access: no approval.
+  // `run_command` can still read a secret file, hence partial. Antigravity's own permissions
+  // are global, so none are written.
+  const deny = runnerCommand("antigravity", ".", {
+    event: "deny-read",
+    layer: ".",
+    format: "antigravity",
+    ...ruleSet(ctx.contents),
+  });
+  operations.push(
+    hookOp("agents-setup:secrets", grouped("PreToolUse", "read_file|write_file|edit_file", deny)),
+    { kind: "write", path: hookRunnerPath("antigravity"), content: HOOK_RUNNER, readonly: true },
+  );
+  if (ctx.autoSync) {
+    operations.push(
+      ...autosyncFiles("antigravity", ctx.root, ctx.autoSync.cli),
+      hookOp(AUTOSYNC_ID, flat("SessionStart", autosyncCommand("antigravity", "."))),
+    );
+  }
+  warnings.push(
+    `The ${NAME} App ignores workspace hooks in Restricted Mode until every folder is trusted`,
+  );
+
   return {
     agent: "antigravity" as const,
     scopes: ctx.scopes,
+    readProtection: "partial" as const,
+    readProtectionFile: HOOKS,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
