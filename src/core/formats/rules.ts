@@ -34,5 +34,7 @@ export function parseRule(
     }
     rule.paths = data.paths;
   }
-  return { rule, diagnostics: unknownKeys(file, data, ["description", "paths"]) };
+  // Antigravity's own rule files carry `trigger`; it is theirs to set, so it is not unknown.
+  const ours = Object.fromEntries(Object.entries(data).filter(([key]) => key !== "trigger"));
+  return { rule, diagnostics: unknownKeys(file, ours, ["description", "paths"]) };
 }

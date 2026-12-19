@@ -300,6 +300,86 @@ describe("hook runner", () => {
     expect([status("exit 1"), status("exit 2"), status("true")]).toEqual([0, 2, 0]);
   });
 
+  describe("Antigravity format", () => {
+    const gravity = (root: string, spec: HookSpec, args: Record<string, string>) =>
+      spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", spec)], {
+        cwd: root,
+        input: JSON.stringify({
+          hookEventName: "PreToolUse",
+          cwd: root,
+          toolCall: { name: "x", args },
+        }),
+        encoding: "utf8",
+      });
+    const secrets: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      format: "antigravity",
+      deny: ["**/.env", "**/.env.*"],
+      allow: ["**/.env.example"],
+    };
+    const preTool = (command: string): HookSpec => ({
+      event: "before-tool",
+      layer: ".",
+      format: "antigravity",
+      command,
+    });
+
+    it("denies a secret path from toolCall.args.Path with a decision and exit 0", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      const denied = gravity(root, secrets, { Path: join(root, "api/.env") });
+      expect(denied.status).toBe(0);
+      expect(JSON.parse(denied.stdout)).toEqual({
+        decision: "deny",
+        reason: "agents-setup: api/.env is a secret file; ask the user to add an exception",
+      });
+    });
+
+    it("allows an ordinary path and an exception, printing nothing", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      for (const Path of ["api/app.py", "api/.env.example"]) {
+        const result = gravity(root, secrets, { Path: join(root, Path) });
+        expect([result.status, result.stdout]).toEqual([0, ""]);
+      }
+    });
+
+    it("turns exit 2 of a before-tool hook into a deny on stdout, exit 0", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      const result = gravity(root, preTool("echo nope >&2; exit 2"), { CommandLine: "ls" });
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({ decision: "deny", reason: "nope" });
+    });
+
+    it("lets other failures of a before-tool hook through, as the agent does", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      const result = gravity(root, preTool("exit 1"), { CommandLine: "ls" });
+      expect([result.status, result.stdout]).toEqual([0, ""]);
+    });
+
+    it("runs an after-edit hook for toolCall.args.Path inside the layer", () => {
+      const root = setup({ "backend/x.py": "" }, hookRunnerPath("antigravity"));
+      const spec: HookSpec = {
+        event: "after-edit",
+        layer: "backend",
+        match: "*.py",
+        format: "antigravity",
+        command: "echo {file} > out.txt",
+      };
+      gravity(root, spec, { Path: join(root, "backend/x.py") });
+      gravity(root, spec, { Path: join(root, "other/y.py") });
+      expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("backend/x.py\n");
+    });
+
+    it("prints a deny when the runner itself fails inside a deny hook", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      // A malformed spec makes the deny check throw.
+      const broken = { ...secrets, deny: "oops" } as unknown as HookSpec;
+      const result = gravity(root, broken, { Path: join(root, ".env") });
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ decision: "deny" });
+    });
+  });
+
   it("lets the action through when node is not on PATH", () => {
     const root = setup({}, hookRunnerPath("grok-build"));
     const bin = mkdtempSync(join(tmpdir(), "bin-"));

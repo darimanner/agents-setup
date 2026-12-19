@@ -35,6 +35,13 @@ describe("rules", () => {
     ]);
   });
 
+  it("accepts an Antigravity trigger key without a warning", () => {
+    const text = "---\ntrigger: always_on\npaths: [src]\n---\nbody\n";
+    const { rule, diagnostics } = parseRule(".", file, text);
+    expect(diagnostics).toEqual([]);
+    expect(rule).toEqual({ layer: ".", name: "testing", file, paths: ["src"], body: "body\n" });
+  });
+
   it("reads description and paths", () => {
     const text = '---\ndescription: Testing\npaths: ["src/**/*.test.ts"]\n---\n- Use Vitest.\n';
     const { rule } = parseRule(".", file, text);

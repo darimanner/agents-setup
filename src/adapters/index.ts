@@ -1,4 +1,5 @@
 import type { AgentId } from "../core/types.js";
+import { antigravity } from "./antigravity.js";
 import { claudeCode } from "./claude-code.js";
 import { codex } from "./codex.js";
 import { copilot } from "./copilot.js";
@@ -14,4 +15,5 @@ export const ADAPTERS: Partial<Record<AgentId, Adapter>> = {
   hermes,
   "grok-build": grokBuild,
   copilot,
+  antigravity,
 };

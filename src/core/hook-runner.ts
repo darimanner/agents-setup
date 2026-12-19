@@ -16,7 +16,7 @@ export interface HookSpec {
    * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
    * denies on exit 2. Unset: Claude Code, Codex and Hermes shapes.
    */
-  format?: "cursor" | "copilot";
+  format?: "cursor" | "copilot" | "antigravity";
 }
 
 /**
@@ -35,6 +35,17 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const spec = JSON.parse(process.argv[2] ?? "{}");
+
+// Antigravity ignores a failing workspace hook, so a deny is only a deny when printed with exit 0.
+const gravity = spec.format === "antigravity";
+const denyGravity = (reason) => {
+  process.stdout.write(JSON.stringify({ decision: "deny", reason }));
+  process.exit(0);
+};
+if (gravity && (spec.event === "deny-read" || spec.event === "before-tool")) {
+  // A bug in this runner must not open what the hook guards.
+  process.on("uncaughtException", () => denyGravity("agents-setup: hook runner failed, call blocked"));
+}
 
 ${globToRegExp.toString()}
 
@@ -60,7 +71,8 @@ try {
   data = JSON.parse(input);
 } catch {}
 const cwd = data && typeof data.cwd === "string" ? data.cwd : root;
-const tool = (data && data.tool_input) || {};
+const args = (data && data.toolCall && data.toolCall.args) || {};
+const tool = (data && data.tool_input) || (gravity ? { path: args.Path } : {});
 const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
 
 // Cursor blocks a permission hook whose output is not a decision; other events ignore it.
@@ -83,6 +95,7 @@ if (spec.event === "deny-read") {
   );
   if (rel === undefined) allow(0);
   const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
+  if (gravity) denyGravity(message);
   if (spec.format === "copilot") {
     // Exit 2 denies whatever the output says; the JSON carries the reason to the agent.
     const reason = { permissionDecision: "deny", permissionDecisionReason: message };
@@ -96,6 +109,17 @@ if (spec.event === "deny-read") {
 }
 // A global hook (Hermes) fires in every project: act only for sessions inside this repo.
 if (outside(relative(real(root), real(cwd)))) allow(0);
+if (gravity && spec.event === "before-tool") {
+  // Exit 2 blocks in the neutral format; here it becomes a printed deny, other failures pass.
+  const result = spawnSync("/bin/sh", ["-c", spec.command], {
+    cwd: root,
+    input,
+    stdio: ["pipe", "inherit", "pipe"],
+    encoding: "utf8",
+  });
+  if (result.status === 2) denyGravity(String(result.stderr).trim() || "blocked by an agents-setup hook");
+  process.exit(0);
+}
 if (spec.event !== "after-edit") {
   if (!cursor) {
     const code = run(spec.command);
