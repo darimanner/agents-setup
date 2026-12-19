@@ -1,9 +1,9 @@
-import { mkdtempSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
-import { makeRepo } from "./helpers.js";
+import { makeRepo, writeFiles } from "./helpers.js";
 
 async function exec(cwd: string, ...argv: string[]) {
   const out = { stdout: "", stderr: "" };
@@ -86,5 +86,37 @@ describe("outside a git repo", () => {
     const result = await exec(dir, command);
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(`Not a git repository: ${dir}\n`);
+  });
+});
+
+describe("sync with several agents", () => {
+  const skill = (name: string) => `---\nname: ${name}\ndescription: ${name}\n---\n`;
+
+  it("applies the agents a clash does not affect", async () => {
+    const root = makeRepo({
+      "AGENTS.md": "# Root\n",
+      ".agents/rules/general.md": "x\n",
+      "x/.agents/skills/Foo/SKILL.md": skill("Foo"),
+      "y/.agents/skills/Bar/SKILL.md": skill("Bar"),
+    });
+    const installed = await exec(
+      root,
+      ...["install", "--agent", "claude-code", "--agent", "copilot", "--scope", "all", "--yes"],
+    );
+    expect(installed.code).toBe(0);
+
+    // Copilot links skills into one folder, where Foo and foo are one name on macOS.
+    rmSync(join(root, "y/.agents/skills/Bar"), { recursive: true });
+    writeFiles(root, {
+      "y/.agents/skills/foo/SKILL.md": skill("foo"),
+      ".agents/rules/added.md": "y\n",
+    });
+    // Copilot first, so the clash comes before the agent it must not stop.
+    const result = await exec(root, "sync", "--agent", "copilot", "--agent", "claude-code");
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("copilot:");
+    expect(result.stderr).toContain("would be written to");
+    expect(existsSync(join(root, ".claude/rules/agents-setup/added.md"))).toBe(true);
   });
 });

@@ -4,13 +4,14 @@ import { findRepoRoot, listRepoFiles } from "../core/repo.js";
 import { validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
 import { plural } from "./format.js";
+import { clashDiagnostics } from "./pipeline.js";
 
 export async function validateCommand(cwd: string, io: Io): Promise<number> {
   const root = findRepoRoot(cwd);
   const files = listRepoFiles(root);
   const layers = discoverLayers(files);
   const { contents, diagnostics } = loadLayers(root, files, layers);
-  diagnostics.push(...validateLayers(contents));
+  diagnostics.push(...validateLayers(contents), ...clashDiagnostics(root, contents));
 
   for (const d of diagnostics) io.stdout(`${d.file}: ${d.level}: ${d.message}\n`);
   const errors = diagnostics.filter((d) => d.level === "error").length;

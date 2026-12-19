@@ -50,11 +50,17 @@ adapter, it can use agent mode.
 
 - `template update`: pull a newer version of an applied template into a project.
 - A Claude Code plugin that ships the `agents-setup` skill.
-- Adapters for Antigravity (IDE and CLI), Kimi and the `grok` CLI of Grok Build (formerly
-  Cursor), which reads other files than the editor.
+- An adapter for Antigravity (App, IDE and CLI).
+- Left over from 1.2, still open:
+  - OpenCode: check stop hooks in the interactive TUI (`opencode run` exits with the turn
+    and never runs them) and whether a forked session with a `parentID` skips its hooks.
+  - Live checks not done yet: Grok Build, OpenCode 1, and Copilot in VS Code reading
+    `.claude/agents/`.
 
 ### 1.4
 
+- Adapters for Kimi and the `grok` CLI of Grok Build (formerly Cursor), which reads other
+  files than the editor.
 - Windows support (a PowerShell staleness check and Windows CI).
 - Claude Code linked worktrees, whose local settings live in the main checkout.
 

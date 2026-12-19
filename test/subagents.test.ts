@@ -84,4 +84,32 @@ describe("subagents", () => {
     const head = (written(operations, path)?.content ?? "").split("---\n")[1] ?? "";
     expect(parseYaml(head, { version: "1.1" }).description).toBe("yes");
   });
+
+  // YAML 1.2 readers take these for numbers or null, YAML 1.1 readers for other things again.
+  it.each([
+    "0o17",
+    "0x1F",
+    ".inf",
+    "-.inf",
+    ".nan",
+    "~",
+    "null",
+    "Null",
+    "1e3",
+    "yes",
+    "on",
+    "1:30",
+  ])("keeps %s a string under YAML 1.1 and 1.2 in both frontmatter writers", (token) => {
+    for (const [adapter, path] of [
+      [claudeCode, ".claude/agents/t.md"],
+      [opencode, ".opencode/agents/t.md"],
+    ] as [Adapter, string][]) {
+      const { operations } = planWith(adapter, {
+        ".agents/agents/t.md": `---\nname: t\ndescription: '${token}'\n---\nBody.\n`,
+      });
+      const head = (written(operations, path)?.content ?? "").split("---\n")[1] ?? "";
+      expect(parseYaml(head, { version: "1.1" }).description).toBe(token);
+      expect(parseYaml(head, { version: "1.2" }).description).toBe(token);
+    }
+  });
 });

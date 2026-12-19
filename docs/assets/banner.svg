@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">agents-setup</title>
+  <desc id="desc">One .agents folder in the repo becomes the native config of Claude Code, Codex, OpenCode, Hermes Agent, Grok Build and GitHub Copilot.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#151b2e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ffffff" opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="20" fill="url(#grid)"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="56" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="54" font-weight="700" fill="#f8fafc">agents<tspan fill="url(#accent)">-</tspan>setup</text>
+    <text x="58" y="176" font-size="23" fill="#cbd5e1">One agent-neutral config for every coding agent</text>
+    <text x="58" y="214" font-size="16" fill="#64748b">rules, skills, subagents, MCP servers, hooks and plugins,</text>
+    <text x="58" y="238" font-size="16" fill="#64748b">scoped per folder, never committed</text>
+  </g>
+
+  <g fill="none" stroke="url(#accent)" stroke-width="2" opacity="0.7">
+    <path d="M820 150 C870 150 870 45 910 45"/>
+    <path d="M820 150 C870 150 870 87 910 87"/>
+    <path d="M820 150 C870 150 870 129 910 129"/>
+    <path d="M820 150 C870 150 870 171 910 171"/>
+    <path d="M820 150 C870 150 870 213 910 213"/>
+    <path d="M820 150 C870 150 870 255 910 255"/>
+  </g>
+
+  <rect x="676" y="118" width="144" height="64" rx="14" fill="url(#accent)"/>
+  <text x="748" y="157" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#ffffff">.agents/</text>
+
+  <g font-size="15">
+    <g transform="translate(910 29)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">Claude Code</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">.claude/</text>
+    </g>
+    <g transform="translate(910 71)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">Codex</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">.codex/</text>
+    </g>
+    <g transform="translate(910 113)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">OpenCode</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">.opencode/</text>
+    </g>
+    <g transform="translate(910 155)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">Hermes Agent</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">~/.hermes/</text>
+    </g>
+    <g transform="translate(910 197)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">Grok Build</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">.cursor/</text>
+    </g>
+    <g transform="translate(910 239)">
+      <rect width="250" height="32" rx="16" fill="#1e293b" stroke="#334155"/>
+      <text x="16" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#e2e8f0">GitHub Copilot</text>
+      <text x="234" y="21" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#94a3b8">.github/</text>
+    </g>
+  </g>
+</svg>

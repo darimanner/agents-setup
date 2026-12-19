@@ -1,16 +1,30 @@
-# agents-setup
+<p align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="agents-setup: one .agents folder becomes the native config of Claude Code, Codex, OpenCode, Hermes Agent, Grok Build and GitHub Copilot">
+</p>
 
-[![npm](https://img.shields.io/npm/v/agents-setup)](https://www.npmjs.com/package/agents-setup)
-[![CI](https://github.com/darimanner/agents-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/darimanner/agents-setup/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/node/v/agents-setup)](package.json)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/darimanner/agents-setup/releases"><img src="https://img.shields.io/github/v/release/darimanner/agents-setup" alt="Release"></a>
+  <a href="https://www.npmjs.com/package/agents-setup"><img src="https://img.shields.io/npm/v/agents-setup" alt="npm"></a>
+  <a href="https://github.com/darimanner/agents-setup/actions/workflows/ci.yml"><img src="https://github.com/darimanner/agents-setup/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="package.json"><img src="https://img.shields.io/node/v/agents-setup" alt="Node"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#supported-agents">Supported agents</a> ·
+  <a href="docs/formats.md">Formats</a> ·
+  <a href="docs/agent-mode.md">Agent mode</a> ·
+  <a href="docs/roadmap.md">Roadmap</a>
+</p>
 
 **One agent-neutral config for every coding agent.** Share rules, skills, subagents,
 MCP servers, hooks and plugins with your team through one folder in the repo, scoped to the
 parts of the codebase they belong to.
 
-> **Status:** version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly
-> Cursor) and GitHub Copilot work today, with the CLI or in agent mode. See [Status](#status).
+> [!NOTE]
+> Version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly Cursor) and
+> GitHub Copilot work today, with the CLI or in agent mode. See [Status](#status).
 
 ## Why
 
@@ -100,9 +114,10 @@ start a script asks git whether any `AGENTS.md` or `.agents/` file changed, whic
 milliseconds and needs neither Node nor the network, and runs `sync` only then. Turn it
 off with `install --no-auto-sync`.
 
-npm has 1.1.0. Version 1.2 is a git tag only: to try it, clone the `v1.2.0` tag, run
-`npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
-next npm release is 2.0.0.
+> [!TIP]
+> npm has 1.1.0. Version 1.2 is a git tag only: to try it, clone the `v1.2.0` tag, run
+> `npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
+> next npm release is 2.0.0.
 
 Or with your agent, in plain words, once it has the skill
 (`npx agents-setup skill install --agent claude-code`):
@@ -178,8 +193,8 @@ source. agents-setup makes different choices:
   only if you allow it.
 - **Secret files**: how firmly the agent keeps `.env` files and keys away; see
   [docs/security.md](docs/security.md#secret-files).
-- Antigravity, Kimi and the `grok` CLI are planned for 1.3. Any other agent can follow the
-  skill by hand in [agent mode](docs/agent-mode.md#agents-without-an-adapter).
+- Antigravity is planned for 1.3, Kimi and the `grok` CLI for 1.4. Any other agent can
+  follow the skill by hand in [agent mode](docs/agent-mode.md#agents-without-an-adapter).
 
 Per-agent details: [docs/agents/](docs/agents/README.md).
 
