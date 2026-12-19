@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
 import { parsePermissions } from "../src/core/formats/permissions.js";
-import { sha256 } from "../src/core/stable.js";
+import { sha256, stableStringify } from "../src/core/stable.js";
 import { copied, parseGitSource } from "../src/core/template.js";
 import { VERSION } from "../src/version.js";
 import { writeFiles } from "./helpers.js";
@@ -60,6 +60,28 @@ function makeTemplate(files: Record<string, string> = TEMPLATE): string {
   if (files === TEMPLATE) chmodSync(join(dir, ".agents/skills/release/run.sh"), 0o755);
   return dir;
 }
+
+describe("init entry hashes", () => {
+  it("records a hash per merged entry of a custom template", async () => {
+    const template = makeTemplate({
+      "template.yaml": "name: t\n",
+      ".agents/mcp.yaml": "servers:\n  docs: { transport: http, url: 'https://x' }\n",
+      ".agents/rules/r.md": "x\n",
+    });
+    const root = tempDir();
+    expect((await exec(root, "init", "--template", template)).code).toBe(0);
+    const [entry] = manifest(root).templates;
+    expect(entry.entries).toEqual({
+      ".agents/mcp.yaml#docs": sha256(stableStringify({ transport: "http", url: "https://x" })),
+    });
+  });
+
+  it("writes no entries key when the template has no merged files", async () => {
+    const root = tempDir();
+    expect((await exec(root, "init", "--template", makeTemplate())).code).toBe(0);
+    expect(manifest(root).templates[0]).not.toHaveProperty("entries");
+  });
+});
 
 describe("init with the default template", () => {
   it("writes the skeleton, the skill, the manifest and the ignore line", async () => {

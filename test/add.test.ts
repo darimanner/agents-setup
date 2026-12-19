@@ -11,7 +11,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
-import { sha256 } from "../src/core/stable.js";
+import { sha256, stableStringify } from "../src/core/stable.js";
 import { makeRepo, writeFiles } from "./helpers.js";
 
 async function exec(cwd: string, ...argv: string[]) {
@@ -64,6 +64,41 @@ const project = (extra: Record<string, string> = {}) =>
   });
 
 describe("add", () => {
+  it("records a hash per template entry, also for ones already in the project", async () => {
+    const root = project();
+    const result = await exec(root, "add", makeTemplate());
+    expect(result.code).toBe(0);
+    const hash = (value: unknown) => sha256(stableStringify(value));
+    const docs = { transport: "http", url: "https://docs.example.com/mcp" };
+    const [entry] = manifest(root).templates;
+    expect(entry.entries).toEqual({
+      ".agents/mcp.yaml#docs": hash(docs),
+      ".agents/mcp.yaml#postgres": hash({
+        transport: "stdio",
+        command: "uvx",
+        args: ["mcp-postgres"],
+      }),
+      ".agents/hooks.yaml#format": hash({
+        event: "after-edit",
+        match: "**/*.py",
+        command: "uv run ruff format {file}",
+      }),
+      ".agents/plugins.yaml#claude-code/superpowers": hash({
+        name: "superpowers",
+        marketplace: "claude-plugins-official",
+      }),
+      ".agents/plugins.yaml#opencode/opencode-wakatime": hash({ name: "opencode-wakatime" }),
+    });
+  });
+
+  it("writes no entries key for a template without merged files", async () => {
+    const root = project();
+    const template = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-add-")));
+    writeFiles(template, { "template.yaml": "name: plain\n", ".agents/rules/r.md": "x\n" });
+    expect((await exec(root, "add", template)).code).toBe(0);
+    expect(manifest(root).templates.at(-1)).not.toHaveProperty("entries");
+  });
+
   it("copies new files and merges entries by name, keeping the project's text", async () => {
     const root = project();
     const template = makeTemplate();

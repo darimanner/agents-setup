@@ -28,7 +28,7 @@ import {
   type TemplateFile,
 } from "../core/template.js";
 import { validateLayers } from "../core/validate.js";
-import { mergeable, mergeEntries } from "../core/yaml-merge.js";
+import { mergeable, mergeEntries, templateEntries } from "../core/yaml-merge.js";
 import type { Io } from "../io.js";
 import { CommandError } from "./pipeline.js";
 
@@ -45,7 +45,7 @@ export interface AddValues {
 const USAGE = "Usage: agents-setup add <source> [--into <layer>] [--dry-run]";
 
 /** The repo's manifest, or a new one; throws when the existing one cannot be used. */
-function readManifest(file: string): Record<string, unknown> {
+export function readManifest(file: string): Record<string, unknown> {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return { version: 1 };
   if (!stat.isFile()) throw new CommandError(".agents/manifest.yaml must be a regular file");
@@ -59,7 +59,7 @@ function readManifest(file: string): Record<string, unknown> {
  * Errors the template would bring: problems in its own layers, and names that clash with
  * another layer of the project. The template's layers are loaded from a scratch copy.
  */
-function layerErrors(root: string, files: Record<string, TemplateFile>, into: string) {
+export function layerErrors(root: string, files: Record<string, TemplateFile>, into: string) {
   const projectFiles = listRepoFiles(root);
   const ours = loadLayers(root, projectFiles, discoverLayers(projectFiles)).contents;
   const scratch = mkdtempSync(join(tmpdir(), "agents-setup-add-"));
@@ -152,6 +152,7 @@ export async function addCommand(
   if (dryRun) return 0;
 
   const kept = new Set(plan.kept);
+  const entries = templateEntries(template.files);
   const entry = {
     name: template.meta.name,
     source: recordedSource(source, cwd, root),
@@ -164,6 +165,7 @@ export async function addCommand(
         .sort()
         .map((path) => [path, sha256(template.files[path]?.data ?? "")]),
     ),
+    ...(Object.keys(entries).length > 0 && { entries }),
   };
   // Adding the same source to the same layer again replaces its entry.
   const others = (Array.isArray(manifest.templates) ? manifest.templates : []).filter(

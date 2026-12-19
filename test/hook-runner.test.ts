@@ -335,6 +335,42 @@ describe("hook runner", () => {
       });
     });
 
+    const DENY_FAILED = { decision: "deny", reason: expect.stringContaining("hook runner failed") };
+
+    it("denies when the spec argument is not valid JSON, since a failing hook lets the call through", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      const result = spawnSync("node", [join(root, hookRunnerPath("antigravity")), "{bad"], {
+        cwd: root,
+        input: JSON.stringify({ toolCall: { name: "read_file", args: { Path: "x" } } }),
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual(DENY_FAILED);
+    });
+
+    it("denies a secret check whose stdin is not a tool call", () => {
+      const root = setup({}, hookRunnerPath("antigravity"));
+      for (const input of ["", "not json", "[]"]) {
+        const result = spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", secrets)], {
+          cwd: root,
+          input,
+          encoding: "utf8",
+        });
+        expect([result.status, JSON.parse(result.stdout)], input).toEqual([0, DENY_FAILED]);
+      }
+    });
+
+    it.each(["path", "TargetFile", "file_path", "AbsolutePath"])(
+      "finds the secret path in the argument named %s, whatever its case",
+      (key) => {
+        const root = setup({}, hookRunnerPath("antigravity"));
+        const denied = gravity(root, secrets, { [key]: join(root, "api/.env") });
+        expect(JSON.parse(denied.stdout)).toMatchObject({ decision: "deny" });
+        const fine = gravity(root, secrets, { [key]: join(root, "api/app.py") });
+        expect([fine.status, fine.stdout]).toEqual([0, ""]);
+      },
+    );
+
     it("allows an ordinary path and an exception, printing nothing", () => {
       const root = setup({}, hookRunnerPath("antigravity"));
       for (const Path of ["api/app.py", "api/.env.example"]) {

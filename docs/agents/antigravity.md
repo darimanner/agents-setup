@@ -46,8 +46,10 @@ lets the call through, and a bug in the runner itself denies the call instead of
 A missing runner or a missing `node` lets the call through, as for the other agents.
 
 Secret files are kept from `read_file`, `write_file` and `edit_file` by a `PreToolUse` hook
-that runs the agents-setup runner and checks `toolCall.args.Path`. It decides when the file
-is touched, so exceptions need no `sync`.
+that runs the agents-setup runner and checks `toolCall.args.Path`, and any other string
+argument whose name holds "path" or "file", since only `read_file` was checked live. It
+decides when the file is touched, so exceptions need no `sync`. If the runner cannot read
+its spec or the tool call, it blocks the call, unlike the other hooks, which let it through.
 
 Antigravity's own permissions live in the global `~/.gemini/config/`, so nothing is written
 for them; your `permissions.yaml` rules reach the agent through the secret-file hook.
@@ -65,14 +67,20 @@ With `agy` 1.5.31 on December 19, 2026, in a scratch repo with a nested layer:
   although `agy mcp list` shows only global servers.
 - The secret-file hook denied a `read_file` call with the reason in its message.
 
-Not confirmed: rules with `paths` (`trigger: glob`) did not apply in `agy -p` print mode,
+The same four checks passed in the Antigravity IDE on the same day, in a real project: the
+`always_on` rule, a rule added after the install and synced at the next session, the
+workspace MCP server (`context7`), and the secret-file hook, which denied reading a `.key`
+file with the reason in its message.
+
+Not working: rules with `paths` (`trigger: glob`) did not apply in `agy -p` print mode,
 neither when the agent read nor when it edited a matching file, and not for a `**/*` glob
-either. Antigravity's own documentation describes `glob` as a trigger, so the adapter writes
-it; whether the App and the IDE apply it has to be checked there.
+either. They did not apply in the IDE either, when the agent read a matching `.yaml` file
+and when that file was open in the editor. Antigravity's own documentation describes `glob`
+as a trigger, so the adapter still writes it, in case a later version applies it.
 
 ## Limits
 
-- Path-scoped rules may not apply in the CLI's print mode (see above).
+- Path-scoped rules did not apply in the CLI or the IDE (see above): treat them as inactive.
 - Secret files are `partial`: `run_command` can still `cat` a file, and MCP tools are not
   covered.
 - agents-setup never writes a file tracked by git. If your team commits `.agents/rules.json`,

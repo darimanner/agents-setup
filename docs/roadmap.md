@@ -41,21 +41,14 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   Hermes Agent; the Cursor adapter renamed to Grok Build, with `cursor` kept as an alias
   and installs migrated on the next `sync`.
 
+- **1.3**: `template update` pulls a newer version of an applied template into a project
+  and keeps your edits; a Claude Code plugin ships the `agents-setup` skill; an adapter for
+  Antigravity (App, IDE and CLI); `validate` and `sync` report path clashes per agent.
+
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
-
-### 1.3
-
-- `template update`: pull a newer version of an applied template into a project.
-- A Claude Code plugin that ships the `agents-setup` skill.
-- An adapter for Antigravity (App, IDE and CLI).
-- Left over from 1.2, still open:
-  - OpenCode: check stop hooks in the interactive TUI (`opencode run` exits with the turn
-    and never runs them) and whether a forked session with a `parentID` skips its hooks.
-  - Live checks not done yet: Grok Build, OpenCode 1, and Copilot in VS Code reading
-    `.claude/agents/`.
 
 ### 1.4
 
@@ -63,6 +56,12 @@ adapter, it can use agent mode.
   files than the editor.
 - Windows support (a PowerShell staleness check and Windows CI).
 - Claude Code linked worktrees, whose local settings live in the main checkout.
+- Live checks still open:
+  - OpenCode: stop hooks in the interactive TUI (`opencode run` exits with the turn and
+    never runs them), and whether a forked session with a `parentID` skips its hooks.
+  - Grok Build, OpenCode 1, and Copilot in VS Code reading `.claude/agents/`.
+  - Antigravity: path-scoped (`glob`) rules did not apply in the CLI or the IDE. Find out
+    what makes them apply, or map them to another trigger.
 
 ### 2.0
 

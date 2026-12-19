@@ -74,6 +74,36 @@ export function parseGitSource(source: string): GitSource | undefined {
   return { url, ...(ref && { ref }), sub: "" };
 }
 
+/** `source` with its ref replaced by `ref`; without `ref`, unchanged. */
+export function updateSource(source: string, ref?: string): string {
+  if (ref === undefined) return source;
+  // The repo and subfolder never hold "@", so the first one starts the ref (which may hold "/").
+  if (GH.test(source)) return `${source.split("@")[0]}@${ref}`;
+  if (!parseGitSource(source)) throw new TemplateError("--ref needs a git source");
+  return `${source.split("#")[0]}#${ref}`;
+}
+
+/** Whether the source moves with a branch: a git source with no ref, or a ref that is a branch. */
+export function followsBranch(source: string): boolean {
+  const git = parseGitSource(source);
+  if (!git) return false;
+  if (git.ref === undefined) return true;
+  if (git.url.startsWith("-") || git.ref.startsWith("-")) return false;
+  try {
+    execFileSync(
+      "git",
+      ["ls-remote", "--exit-code", "--heads", "--", git.url, `refs/heads/${git.ref}`],
+      {
+        stdio: "ignore",
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fetches a git source into a temp folder, or resolves a local path. */
 export function fetchTemplate(source: string, cwd: string): FetchedTemplate {
   const git = parseGitSource(source);
@@ -197,7 +227,7 @@ export interface CopyPlan {
 }
 
 /** Files that describe a layer: the project's version wins over a template's. */
-const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
+export const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
 
 /** `lstat` for a path about to be written; null when it cannot be, as under a file. */
 export function statForWrite(full: string): Stats | undefined | null {
