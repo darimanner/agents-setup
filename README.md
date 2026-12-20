@@ -217,7 +217,8 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
   `validate`, `skill install`, `template create` and `template update`, for Claude Code, Codex, OpenCode,
   Hermes Agent, Grok Build, GitHub Copilot, Antigravity, grok and Kimi Code.
-- macOS and Linux. Windows is not supported yet.
+- macOS, Linux and Windows. On Windows hooks run through `node`, and skills are copied where
+  symlinks are refused: [details](docs/agents/README.md#windows).
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 
 ## Contributing

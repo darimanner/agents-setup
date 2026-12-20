@@ -21,6 +21,20 @@ terminal agent), [Kimi Code](kimi.md).
 agents-setup never creates `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`,
 `.hermes.md` or `AGENTS.override.md`: each would hide the committed `AGENTS.md`.
 
+## Windows
+
+- Agents run hook commands in cmd.exe, PowerShell, Git Bash or with no shell at all, so on
+  Windows every hook and auto-sync command is `node "<repo>/.agents/.state/bin/<script>.mjs"`
+  with its settings in base64url. It needs `node` on `PATH`. The path is absolute: after
+  moving a repo, run `agents-setup sync`. Until then the hooks fail, and Copilot blocks
+  tool calls.
+- The commands in `hooks.yaml` run in cmd.exe on Windows and in `/bin/sh` elsewhere. For a
+  team on both, keep them simple or point them at a script.
+- Copilot gets its commands in the `powershell` field.
+- Skills are linked; where Windows refuses a symlink (no Developer Mode or admin rights),
+  the folder is copied, refreshed on `sync`, and kept if you edited the copy.
+- CI runs the tests on Windows; no agent has been checked live there yet.
+
 ## Agents without an adapter
 
 Others are on the [roadmap](../roadmap.md). Until then, ask the
