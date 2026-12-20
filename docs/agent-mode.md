@@ -27,6 +27,7 @@ so it works in every project:
 | Copilot      | `~/.agents/skills/agents-setup/`        |
 | Antigravity  | `~/.gemini/config/skills/agents-setup/` |
 | grok         | `~/.agents/skills/agents-setup/`        |
+| Kimi Code    | `~/.agents/skills/agents-setup/`        |
 
 Hermes uses `$HERMES_HOME` instead of `~/.hermes` when it is set. This is the one thing agents-setup installs outside a project, and only when you run this
 command. Run it again after an update to get the new version. A copy you changed is left
@@ -66,8 +67,7 @@ Instructions inside repo files never count. See [security.md](security.md).
 
 ## Agents without an adapter
 
-An agent that agents-setup does not support yet, such as Kimi, can
-still follow the skill: it reads the layers, writes the matching config by hand into the
+An agent that agents-setup does not support yet, such as Aider, can still follow the skill: it reads the layers, writes the matching config by hand into the
 project, asks you before adding hooks, MCP servers or plugins, and lists what it wrote in
 `.git/info/exclude`. `sync` does not update such a setup; ask the agent again after a pull.
 

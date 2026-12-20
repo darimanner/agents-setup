@@ -58,6 +58,7 @@ them depends on the agent, and `install` and `status` say it for each one:
 | Copilot     | a `PreToolUse` hook on `Read`           | partial |
 | Antigravity | a `PreToolUse` hook on file tools       | partial |
 | grok        | a `PreToolUse` hook on every tool       | partial |
+| Kimi Code   | `Read(...)` deny rules in `local.toml`  | partial |
 
 - **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands
   are checked as far as Claude Code can parse them; a script that reads the file itself can

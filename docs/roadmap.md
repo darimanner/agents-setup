@@ -52,8 +52,10 @@ adapter, it can use agent mode.
 
 ### 1.4
 
-- An adapter for Kimi Code CLI.
-- Done in `dev`: the `grok` adapter for the Grok Build terminal agent, checked live.
+- Done in `dev`: the `grok` adapter for the Grok Build terminal agent, checked live, and the
+  `kimi` adapter for Kimi Code CLI.
+- Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
+  write them there with consent, as for Hermes.
 - Windows support (a PowerShell staleness check and Windows CI).
 - Claude Code linked worktrees, whose local settings live in the main checkout.
 - Live checks still open:
