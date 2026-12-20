@@ -34,34 +34,31 @@ describe("antigravity adapter: rules", () => {
     });
   });
 
-  // Antigravity matches globs against absolute paths, so a repo-relative glob needs `**/`.
-  it("gives a rule with paths trigger glob and one quoted comma-separated value", () => {
+  // Antigravity 1.6.0 never applies `trigger: glob`, so paths become a model_decision description.
+  it("gives a rule with paths trigger model_decision and the paths in its description", () => {
     const { operations } = planWith(antigravity, {
-      ".agents/rules/ts.md":
-        '---\npaths: ["src/**/*.{ts,tsx}", "*.css", "**/*.py"]\n---\n- Types.\n',
+      ".agents/rules/ts.md": '---\npaths: ["src/**/*.{ts,tsx}", "a,b/**"]\n---\n- Types.\n',
     });
     expect(content(operations, `${RULES}/ts.md`)).toContain(
-      '---\ntrigger: glob\nglobs: "**/src/**/*.ts,**/src/**/*.tsx,**/*.css,**/*.py"\n---\n',
+      '---\ntrigger: model_decision\ndescription: "Applies when you read or edit files matching: src/**/*.{ts,tsx}, a,b/**"\n---\n',
     );
   });
 
-  it("lifts a nested layer's rule with its folder in the globs", () => {
+  it("puts the rule's own description before the paths", () => {
+    const { operations } = planWith(antigravity, {
+      ".agents/rules/ts.md": '---\ndescription: TypeScript style.\npaths: ["*.ts"]\n---\n- x\n',
+    });
+    expect(content(operations, `${RULES}/ts.md`)).toContain(
+      'description: "TypeScript style. Applies when you read or edit files matching: *.ts"\n',
+    );
+  });
+
+  it("lifts a nested layer's rule with its folder in the paths", () => {
     const { operations } = planWith(antigravity, {
       "web/app/.agents/rules/react.md": "- Hooks.\n",
     });
     expect(content(operations, `${RULES}/web__app__react.md`)).toContain(
-      'trigger: glob\nglobs: "**/web/app/**"\n',
-    );
-  });
-
-  it("skips a rule whose glob holds a comma, which a comma-separated list cannot say", () => {
-    const { operations, warnings } = planWith(antigravity, {
-      ".agents/rules/odd.md": '---\npaths: ["a,b/**"]\n---\n- x\n',
-    });
-    expect(operations.some((o) => o.path.startsWith(RULES))).toBe(false);
-    expect(operations.some((o) => o.path === ".agents/rules.json")).toBe(false);
-    expect(warnings).toContain(
-      'Rule "odd" is skipped: its glob "a,b/**" holds a comma, which Antigravity globs cannot express',
+      'trigger: model_decision\ndescription: "Applies when you read or edit files matching: web/app/**"\n',
     );
   });
 
