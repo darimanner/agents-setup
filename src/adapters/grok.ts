@@ -106,7 +106,7 @@ function plan(ctx: AdapterContext) {
         hookOp(
           EVENTS[hook.event],
           `${hook.layer}:${hook.name}`,
-          hookEntry("grok", PROJECT_DIR, EDIT_TOOLS, hook),
+          hookEntry("grok", PROJECT_DIR, EDIT_TOOLS, hook, ctx.root),
           approvalId("hook", hook.layer, hook.name),
         ),
       );
@@ -119,12 +119,12 @@ function plan(ctx: AdapterContext) {
 
   // Decided at read time by agents-setup's own runner, which only narrows access: no approval.
   // Every tool with a path argument is checked; the shell and MCP tools are not, hence partial.
-  const deny = runnerCommand("grok", PROJECT_DIR, {
-    event: "deny-read",
-    layer: ".",
-    format: "grok",
-    ...ruleSet(ctx.contents),
-  });
+  const deny = runnerCommand(
+    "grok",
+    PROJECT_DIR,
+    { event: "deny-read", layer: ".", format: "grok", ...ruleSet(ctx.contents) },
+    ctx.root,
+  );
   operations.push(
     hookOp("PreToolUse", "agents-setup:secrets", {
       hooks: [{ type: "command", command: deny, timeout: 60, failClosed: true }],
@@ -135,7 +135,9 @@ function plan(ctx: AdapterContext) {
     operations.push(
       ...autosyncFiles("grok", ctx.root, ctx.autoSync.cli),
       hookOp("SessionStart", AUTOSYNC_ID, {
-        hooks: [{ type: "command", command: autosyncCommand("grok", PROJECT_DIR), timeout: 60 }],
+        hooks: [
+          { type: "command", command: autosyncCommand("grok", PROJECT_DIR, ctx.root), timeout: 60 },
+        ],
       }),
     );
   }

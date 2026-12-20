@@ -9,6 +9,7 @@ import {
   realpathSync,
   rmSync,
   type Stats,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -232,10 +233,18 @@ export const OWN = /(^|\/)(AGENTS\.md|\.agents\/layer\.yaml)$/;
 /** `lstat` for a path about to be written; null when it cannot be, as under a file. */
 export function statForWrite(full: string): Stats | undefined | null {
   try {
-    return lstatSync(full, { throwIfNoEntry: false });
+    const stat = lstatSync(full, { throwIfNoEntry: false });
+    // Windows reports a path under a file as missing, not as ENOTDIR.
+    return stat === undefined && underFile(dirname(full)) ? null : stat;
   } catch {
     return null;
   }
+}
+
+function underFile(dir: string): boolean {
+  const stat = statSync(dir, { throwIfNoEntry: false });
+  if (stat) return !stat.isDirectory();
+  return dirname(dir) !== dir && underFile(dirname(dir));
 }
 
 /**

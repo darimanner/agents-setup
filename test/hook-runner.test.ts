@@ -9,7 +9,7 @@ import {
   hookRunnerPath,
   runnerCommand,
 } from "../src/core/hook-runner.js";
-import { makeRepo, writeFiles } from "./helpers.js";
+import { makeRepo, windows, writeFiles } from "./helpers.js";
 
 const RUNNER = hookRunnerPath("claude-code");
 
@@ -20,7 +20,8 @@ function setup(files: Record<string, string> = {}, runner = RUNNER) {
 }
 
 function runHook(root: string, spec: HookSpec, stdin: string, cwd = root) {
-  return spawnSync("/bin/sh", ["-c", runnerCommand("claude-code", "$CLAUDE_PROJECT_DIR", spec)], {
+  const command = runnerCommand("claude-code", "$CLAUDE_PROJECT_DIR", spec, root);
+  return spawnSync("/bin/sh", ["-c", command], {
     cwd,
     input: stdin,
     encoding: "utf8",
@@ -31,7 +32,8 @@ function runHook(root: string, spec: HookSpec, stdin: string, cwd = root) {
 const edit = (root: string, rel: string) =>
   JSON.stringify({ tool_name: "Edit", tool_input: { file_path: join(root, rel) } });
 
-describe("hook runner", () => {
+// The POSIX command form and sh hook commands; test/windows.test.ts runs the Windows form.
+describe.skipIf(windows)("hook runner", () => {
   it("runs an after-edit hook for a matching file in its layer, with {file}", () => {
     const root = setup({ "backend/app/x.py": "" });
     const spec: HookSpec = {
@@ -124,7 +126,7 @@ describe("hook runner", () => {
     const cwd = join(root, "backend");
     writeFiles(root, { "backend/.keep": "" });
     const stdin = JSON.stringify({ cwd, tool_name: "apply_patch", tool_input: { command: patch } });
-    const result = spawnSync("/bin/sh", ["-c", runnerCommand("codex", ".", spec)], {
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("codex", ".", spec, root)], {
       cwd,
       input: stdin,
       encoding: "utf8",
@@ -189,7 +191,7 @@ describe("hook runner", () => {
       allow: ["**/.env.example"],
     };
     const read = (rel: string) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec, root)], {
         cwd: root,
         input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, rel) }),
         encoding: "utf8",
@@ -210,7 +212,7 @@ describe("hook runner", () => {
     const outside = makeRepo({ "proj.env": "x\n" });
     symlinkSync(join(outside, "proj.env"), join(root, ".env"));
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
-    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec, root)], {
       cwd: root,
       input: JSON.stringify({ hook_event_name: "beforeReadFile", file_path: join(root, ".env") }),
       encoding: "utf8",
@@ -221,7 +223,7 @@ describe("hook runner", () => {
   it("always gives Cursor a decision: no runner, bad input, a command that prints text", () => {
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
     const cursor = (root: string, s: HookSpec, input: string) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", s)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", s, root)], {
         cwd: root,
         input,
         encoding: "utf8",
@@ -252,7 +254,7 @@ describe("hook runner", () => {
       allow: ["**/.env.example"],
     };
     const read = (path: string) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
         cwd: root,
         input: JSON.stringify({
           hook_event_name: "PreToolUse",
@@ -273,7 +275,7 @@ describe("hook runner", () => {
     const open = read("api/.env.example");
     expect([open.status, open.stdout]).toEqual([0, ""]);
     // Without the runner nothing is printed and the read goes through.
-    const bare = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec)], {
+    const bare = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
       cwd: makeRepo({}),
       input: "{}",
       encoding: "utf8",
@@ -288,12 +290,12 @@ describe("hook runner", () => {
         "/bin/sh",
         [
           "-c",
-          runnerCommand("copilot", ".", {
-            event: "before-tool",
-            layer: ".",
-            format: "copilot",
-            command,
-          }),
+          runnerCommand(
+            "copilot",
+            ".",
+            { event: "before-tool", layer: ".", format: "copilot", command },
+            root,
+          ),
         ],
         { cwd: root, input: "{}", encoding: "utf8" },
       ).status;
@@ -306,12 +308,12 @@ describe("hook runner", () => {
         "/bin/sh",
         [
           "-c",
-          runnerCommand("grok", ".", {
-            event: "deny-read",
-            layer: ".",
-            format: "grok",
-            deny: ["**/.env"],
-          }),
+          runnerCommand(
+            "grok",
+            ".",
+            { event: "deny-read", layer: ".", format: "grok", deny: ["**/.env"] },
+            root,
+          ),
         ],
         {
           cwd: root,
@@ -340,7 +342,7 @@ describe("hook runner", () => {
 
   describe("Antigravity format", () => {
     const gravity = (root: string, spec: HookSpec, args: Record<string, string>) =>
-      spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", spec)], {
+      spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", spec, root)], {
         cwd: root,
         input: JSON.stringify({
           hookEventName: "PreToolUse",
@@ -389,11 +391,15 @@ describe("hook runner", () => {
     it("denies a secret check whose stdin is not a tool call", () => {
       const root = setup({}, hookRunnerPath("antigravity"));
       for (const input of ["", "not json", "[]"]) {
-        const result = spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", secrets)], {
-          cwd: root,
-          input,
-          encoding: "utf8",
-        });
+        const result = spawnSync(
+          "/bin/sh",
+          ["-c", runnerCommand("antigravity", ".", secrets, root)],
+          {
+            cwd: root,
+            input,
+            encoding: "utf8",
+          },
+        );
         expect([result.status, JSON.parse(result.stdout)], input).toEqual([0, DENY_FAILED]);
       }
     });
@@ -462,7 +468,7 @@ describe("hook runner", () => {
       join(bin, "git"),
     );
     const spec: HookSpec = { event: "deny-read", layer: ".", format: "cursor", deny: ["**/.env"] };
-    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec, root)], {
       cwd: root,
       input: JSON.stringify({ file_path: join(root, ".env") }),
       env: { PATH: bin },
@@ -479,7 +485,7 @@ describe("hook runner", () => {
       match: "*.py",
       command: "echo {file} > out.txt",
     };
-    spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec)], {
+    spawnSync("/bin/sh", ["-c", runnerCommand("grok-build", ".", spec, root)], {
       cwd: root,
       input: JSON.stringify({ hook_event_name: "afterFileEdit", file_path: join(root, "a.py") }),
       encoding: "utf8",

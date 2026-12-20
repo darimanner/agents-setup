@@ -56,7 +56,9 @@ adapter, it can use agent mode.
   `kimi` adapter for Kimi Code CLI.
 - Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
   write them there with consent, as for Hermes.
-- Windows support (a PowerShell staleness check and Windows CI).
+- Done in `dev`: Windows support. Hooks and auto-sync run as `node` scripts, which work in
+  every shell the agents use there; skills are copied where symlinks are refused; CI runs
+  on Windows. Not checked live with any agent on Windows yet.
 - Done in `dev`: Claude Code in a linked worktree reads the worktree's own local settings
   too (checked live), so the warning is gone; secret-file rules are now absolute, so a
   session started in a subfolder no longer misses the root's secrets.

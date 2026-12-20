@@ -15,8 +15,10 @@ npm run lint        # biome check
 npm run format      # biome format --write
 ```
 
-Run lint, typecheck, build and test before calling a change done. CI runs the same steps
-on Linux and macOS with Node 22 and 26.
+Run lint, typecheck, build and test before calling a change done. CI runs the same steps:
+for pull requests into `dev` on Linux with Node 26, for `main` on Linux, macOS and Windows
+with Node 22 and 26. Tests of the POSIX hook forms use `itPosix`; `test/windows.test.ts`
+covers the Windows forms on every platform.
 
 ## Layout
 
@@ -41,7 +43,8 @@ on Linux and macOS with Node 22 and 26.
 ## Workflow
 
 - Small foundation changes went straight to `main`. Everything else is one PR per change or
-  a few small ones, with tests and docs, merged after CI is green.
+  a few small ones into `dev`, with tests and docs, merged after CI is green. A release is
+  one PR from `dev` to `main`, where the full CI matrix runs.
 - Use the issue and PR templates in `.github/`.
 - Commit subjects use the imperative mood and stay under 72 characters.
 - Everything is written in American English.

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/cli.js";
-import { makeRepo } from "./helpers.js";
+import { makeRepo, windows } from "./helpers.js";
 
 const tempDir = () => realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-tpl-")));
 
@@ -66,7 +66,10 @@ describe("template create", () => {
     expect(read(out, "AGENTS.md")).toBe("# Project\n");
     expect(read(out, ".agents/rules/style.md")).toBe("- Small functions.\n");
     expect(read(out, "frontend/.agents/rules/ui.md")).toBe("- Use the design system.\n");
-    expect(statSync(join(out, ".agents/skills/release/run.sh")).mode & 0o777).toBe(0o755);
+    // Windows has no executable bit.
+    if (!windows) {
+      expect(statSync(join(out, ".agents/skills/release/run.sh")).mode & 0o777).toBe(0o755);
+    }
     expect(parse(read(out, "template.yaml"))).toEqual({ name: "web-team", version: "0.1.0" });
     for (const path of ["README.md", "src", "docs", ".agents/manifest.yaml", ".agents/.state"]) {
       expect(existsSync(join(out, path))).toBe(false);

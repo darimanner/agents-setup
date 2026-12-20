@@ -2,9 +2,10 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const script = new URL("../scripts/check-typography.mjs", import.meta.url).pathname;
+const script = fileURLToPath(new URL("../scripts/check-typography.mjs", import.meta.url));
 // Built from code points so this test file passes the check it tests.
 const char = (code: number) => String.fromCodePoint(code);
 

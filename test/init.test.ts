@@ -18,7 +18,7 @@ import { parsePermissions } from "../src/core/formats/permissions.js";
 import { sha256, stableStringify } from "../src/core/stable.js";
 import { copied, parseGitSource } from "../src/core/template.js";
 import { VERSION } from "../src/version.js";
-import { writeFiles } from "./helpers.js";
+import { windows, writeFiles } from "./helpers.js";
 
 const SKILL = readFileSync(join(import.meta.dirname, "../skills/agents-setup/SKILL.md"), "utf8");
 
@@ -185,7 +185,10 @@ describe("init from a template folder", () => {
     expect(result.code).toBe(0);
     expect(read(root, "api/.agents/mcp.yaml")).toBe("servers: {}\n");
     expect(read(root, ".agents/rules/style.md")).toBe("- Ruff.\n");
-    expect(statSync(join(root, ".agents/skills/release/run.sh")).mode & 0o111).not.toBe(0);
+    // Windows has no executable bit.
+    if (!windows) {
+      expect(statSync(join(root, ".agents/skills/release/run.sh")).mode & 0o111).not.toBe(0);
+    }
     for (const path of ["README.md", "template.yaml", ".agents/.state", ".agents/rules/hosts.md"]) {
       expect(existsSync(join(root, path))).toBe(false);
     }

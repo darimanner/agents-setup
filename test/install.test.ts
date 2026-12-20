@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.js";
 import type { Io } from "../src/io.js";
-import { makeRepo, writeFiles } from "./helpers.js";
+import { claudePath, itPosix, makeRepo, writeFiles } from "./helpers.js";
 
 async function exec(cwd: string, argv: string[], answers?: string[]) {
   const out = { stdout: "", stderr: "" };
@@ -244,7 +244,7 @@ describe("secret files", () => {
     expect(install.stdout).toContain("waiting for approval:");
     expect(install.stdout).toContain("  secret files: hard\n");
     expect(json(root, ".claude/settings.local.json").permissions.deny).toContain(
-      `Read(/${root}/**/.env)`,
+      `Read(/${claudePath(root)}/**/.env)`,
     );
   });
 
@@ -373,7 +373,7 @@ describe("uninstall", () => {
     await exec(root, ["install", "--agent", "claude-code", "--yes"]);
     const deny = json(root, ".claude/settings.local.json").permissions.deny;
     expect(deny[0]).toBe("Bash(rm *)");
-    expect(deny).toContain(`Read(/${root}/**/.env)`);
+    expect(deny).toContain(`Read(/${claudePath(root)}/**/.env)`);
     await exec(root, ["uninstall"]);
     expect(json(root, ".claude/settings.local.json")).toEqual(JSON.parse(mine));
   });
@@ -382,7 +382,7 @@ describe("uninstall", () => {
 describe("auto-sync", () => {
   const script = ".agents/.state/bin/autosync-claude-code.sh";
 
-  it("is on by default and registered as a session-start hook", async () => {
+  itPosix("is on by default and registered as a session-start hook", async () => {
     const root = makeRepo(REPO);
     expect((await exec(root, ["install", "--agent", "claude-code", "--yes"])).code).toBe(0);
     expect(existsSync(join(root, script))).toBe(true);
@@ -669,7 +669,7 @@ describe("copilot", () => {
   const SETTINGS = ".github/copilot/settings.local.json";
   const HOOKS = ".github/hooks/agents-setup.json";
 
-  it("writes .github files, keeps them out of git and removes them on uninstall", async () => {
+  itPosix("writes .github files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo({
       ...REPO,
       "frontend/.agents/skills/ui/SKILL.md": "---\nname: ui\ndescription: x\n---\n",

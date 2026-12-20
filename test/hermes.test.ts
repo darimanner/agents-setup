@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTOSYNC_EVENT, hermes, hermesAutosyncEntry } from "../src/adapters/hermes.js";
 import { AUTOSYNC_ID, autosyncPath, stampPath } from "../src/core/autosync.js";
 import { hookRunnerPath } from "../src/core/hook-runner.js";
-import { makeRepo, planWith, writeFiles } from "./helpers.js";
+import { itPosix, makeRepo, planWith, windows, writeFiles } from "./helpers.js";
 
 let home: string;
 beforeEach(() => {
@@ -46,7 +46,7 @@ describe("hermes adapter", () => {
     expect(warnings[0]).toContain("3 items skipped");
   });
 
-  it("merges MCP servers and hooks into the global config with consent", () => {
+  itPosix("merges MCP servers and hooks into the global config with consent", () => {
     const root = makeRepo({});
     const { operations, approvals } = planWith(hermes, GLOBAL, root, { allowGlobal: true });
     const file = join(home, "config.yaml");
@@ -98,7 +98,7 @@ describe("hermes adapter", () => {
       "Skills in web/.agents/skills are skipped: Hermes reads only the root",
       expect.stringContaining("1 item skipped"),
     ]);
-    writeFileSync(join(home, "config.yaml"), `skills:\n  trusted_project_dirs: ["${root}"]\n`);
+    writeFileSync(join(home, "config.yaml"), `skills:\n  trusted_project_dirs: ['${root}']\n`);
     expect(planWith(hermes, {}, root).warnings).not.toContain(
       'Run "hermes skills trust" in this repo once, so Hermes loads .agents/skills',
     );
@@ -106,7 +106,7 @@ describe("hermes adapter", () => {
 });
 
 describe("hermes secret files", () => {
-  it("blocks read_file with a hook and shell reads with deny rules, behind approval", () => {
+  itPosix("blocks read_file with a hook and shell reads with deny rules, behind approval", () => {
     const root = makeRepo({ "api/.env.prod": "x\n" });
     const plan = planWith(hermes, {}, root, { allowGlobal: true });
     const file = join(home, "config.yaml");
@@ -158,7 +158,7 @@ describe("hermes secret files", () => {
   });
 });
 
-describe("hermes auto-sync", () => {
+describe.skipIf(windows)("hermes auto-sync", () => {
   const autoSync = { cli: "/x/cli.js" };
 
   it("adds the auto-sync hook with --allow-global, without approval", () => {

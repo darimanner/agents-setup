@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { claudeCode } from "../src/adapters/claude-code.js";
 import { hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { claudePath, itPosix, makeRepo, planWith } from "./helpers.js";
 
 const isDeny = (op: Operation) => op.kind === "merge-json-item" && op.key[0] === "permissions";
 
@@ -94,7 +94,7 @@ describe("claude code adapter", () => {
     expect(approvals.map((a) => a.id)).toEqual(["mcp:.:docs"]);
   });
 
-  it("maps hook events and installs the runner", () => {
+  itPosix("maps hook events and installs the runner", () => {
     const { operations } = planFor({
       "backend/.agents/hooks.yaml":
         'hooks:\n  fmt:\n    event: after-edit\n    match: "**/*.py"\n    command: ruff format {file}\n  guard:\n    event: before-tool\n    match: Bash\n    command: ./guard.sh\n',
@@ -160,7 +160,7 @@ describe("claude code secret files", () => {
     const plan = planWith(claudeCode, files, root);
     const ops = plan.operations.filter(isDeny);
     const rules = ops.map((op) => (op.kind === "merge-json-item" ? op.value : ""));
-    return { plan, ops, rules, at: (path: string) => `Read(/${root}/${path})` };
+    return { plan, ops, rules, at: (path: string) => `Read(/${claudePath(root)}/${path})` };
   };
 
   // A single leading slash anchors at the session folder, so a session started in a
