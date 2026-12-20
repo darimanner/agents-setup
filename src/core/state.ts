@@ -31,6 +31,8 @@ export interface AgentState {
   files: Record<string, { hash: string; shared?: true }>;
   /** Created symlinks -> their target. */
   symlinks: Record<string, string>;
+  /** Links made as copies where symlinks are refused (Windows) -> hash of the copy. */
+  copies?: Record<string, string>;
   merged: Record<string, MergedFile>;
   /** Approval item id -> approved fingerprint. */
   approved: Record<string, string>;
