@@ -37,8 +37,10 @@ update in the next session.
   and warns when it finds one.
 - Rules are copies, not links: Claude Code does not load linked rules that use `paths`.
   Edit the source in `.agents/rules/`; `sync` updates the copy.
-- Secret files are denied with `Read(/<glob>)` rules in `permissions.deny`; the leading
-  slash anchors to the project root, wherever Claude Code starts. A deny always beats an
+- Secret files are denied with `Read(//<repo>/<glob>)` rules in `permissions.deny`. The
+  path is absolute: a single leading slash anchors at the folder Claude Code started in, so
+  a session started in `web/` could read the root `.env` (checked with Claude Code 2.1.353).
+  Run `sync` after moving the repo. A deny always beats an
   allow, so a glob that covers an exception, such as `**/.env.*` next to `.env.example`, is
   written as one rule per existing file; run `sync` after adding such a file (checked with
   Claude Code 2.1.334).
@@ -48,5 +50,7 @@ update in the next session.
   Claude Code 2.1.334).
 - Settings in `.claude/settings.local.json` (hooks, enabled MCP servers, plugins) apply
   after you trust the folder in Claude Code.
-- In a linked git worktree, Claude Code may use the local settings file of the main
-  checkout. agents-setup warns; worktree support is on the [roadmap](../roadmap.md).
+- In a linked git worktree, Claude Code reads the local settings file of the main checkout
+  and the worktree's own one: deny rules and hooks from both apply (checked with Claude Code
+  2.1.353). agents-setup writes only the worktree's file; an install in the main checkout
+  also reaches the worktree's sessions.
