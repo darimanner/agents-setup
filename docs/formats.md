@@ -120,6 +120,7 @@ there too, with a warning.
 | OpenCode                                | `.opencode/agents/<name>.md`, with `mode: subagent`                     |
 | Codex                                   | `.codex/agents/<name>.toml` (`developer_instructions` holds the prompt) |
 | Antigravity                             | nothing written: it reads `.agents/agents/` itself                      |
+| grok                                    | `.grok/agents/<name>.md`                                                |
 | Hermes Agent                            | skipped with a warning: Hermes has no subagent files                    |
 
 Copilot and Grok Build also read `.claude/agents/`, so the three share one file instead of

@@ -300,6 +300,44 @@ describe("hook runner", () => {
     expect([status("exit 1"), status("exit 2"), status("true")]).toEqual([0, 2, 0]);
   });
 
+  describe("grok format", () => {
+    const grok = (root: string, toolInput: Record<string, string>) =>
+      spawnSync(
+        "/bin/sh",
+        [
+          "-c",
+          runnerCommand("grok", ".", {
+            event: "deny-read",
+            layer: ".",
+            format: "grok",
+            deny: ["**/.env"],
+          }),
+        ],
+        {
+          cwd: root,
+          input: JSON.stringify({ cwd: root, tool_name: "read_file", tool_input: toolInput }),
+          encoding: "utf8",
+        },
+      );
+
+    it("denies a secret path from any path-like tool_input key with a decision and exit 0", () => {
+      const root = setup({}, hookRunnerPath("grok"));
+      const denied = grok(root, { target_file: join(root, "api/.env") });
+      expect(denied.status).toBe(0);
+      expect(JSON.parse(denied.stdout)).toEqual({
+        decision: "deny",
+        reason: "agents-setup: api/.env is a secret file; ask the user to add an exception",
+      });
+    });
+
+    it("lets an ordinary file through with no output", () => {
+      const root = setup({}, hookRunnerPath("grok"));
+      const allowed = grok(root, { target_file: join(root, "notes.txt") });
+      expect(allowed.status).toBe(0);
+      expect(allowed.stdout).toBe("");
+    });
+  });
+
   describe("Antigravity format", () => {
     const gravity = (root: string, spec: HookSpec, args: Record<string, string>) =>
       spawnSync("/bin/sh", ["-c", runnerCommand("antigravity", ".", spec)], {

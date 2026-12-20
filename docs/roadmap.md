@@ -52,8 +52,8 @@ adapter, it can use agent mode.
 
 ### 1.4
 
-- Adapters for Kimi and the `grok` CLI of Grok Build (formerly Cursor), which reads other
-  files than the editor.
+- An adapter for Kimi Code CLI.
+- Done in `dev`: the `grok` adapter for the Grok Build terminal agent, checked live.
 - Windows support (a PowerShell staleness check and Windows CI).
 - Claude Code linked worktrees, whose local settings live in the main checkout.
 - Live checks still open:

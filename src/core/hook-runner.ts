@@ -14,9 +14,10 @@ export interface HookSpec {
   allow?: string[];
   /**
    * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
-   * denies on exit 2. Unset: Claude Code, Codex and Hermes shapes.
+   * denies on exit 2; grok reads `{decision: "deny"}` and names its read path `target_file`.
+   * Unset: Claude Code, Codex and Hermes shapes.
    */
-  format?: "cursor" | "copilot" | "antigravity";
+  format?: "cursor" | "copilot" | "antigravity" | "grok";
 }
 
 /**
@@ -82,7 +83,8 @@ try {
   data = JSON.parse(input);
 } catch {}
 const cwd = data && typeof data.cwd === "string" ? data.cwd : root;
-const args = (data && data.toolCall && data.toolCall.args) || {};
+const grok = spec.format === "grok";
+const args = (data && (grok ? data.tool_input : data.toolCall && data.toolCall.args)) || {};
 // Antigravity names its arguments in PascalCase (Path); other tools may name theirs otherwise,
 // so every string argument whose name holds "path" or "file" counts, in any case.
 const argPaths = Object.entries(args)
@@ -104,7 +106,7 @@ const allow = (code) => {
 if (spec.event === "deny-read") {
   // A tool call this runner cannot read must not pass as an ordinary one.
   if (gravity && !(data && typeof data.toolCall === "object" && data.toolCall)) denyGravity(FAILED);
-  const candidates = gravity
+  const candidates = gravity || grok
     ? argPaths
     : [cursor ? data && data.file_path : (tool.path ?? tool.file_path)];
   const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
@@ -116,7 +118,7 @@ if (spec.event === "deny-read") {
   const rel = found.find((r) => !outside(r) && hit(r, spec.deny) && !hit(r, spec.allow));
   if (rel === undefined) allow(0);
   const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
-  if (gravity) denyGravity(message);
+  if (gravity || grok) denyGravity(message);
   if (spec.format === "copilot") {
     // Exit 2 denies whatever the output says; the JSON carries the reason to the agent.
     const reason = { permissionDecision: "deny", permissionDecisionReason: message };
