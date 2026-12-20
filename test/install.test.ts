@@ -243,7 +243,9 @@ describe("secret files", () => {
     const install = await exec(root, ["install", "--agent", "claude-code"]);
     expect(install.stdout).toContain("waiting for approval:");
     expect(install.stdout).toContain("  secret files: hard\n");
-    expect(json(root, ".claude/settings.local.json").permissions.deny).toContain("Read(/**/.env)");
+    expect(json(root, ".claude/settings.local.json").permissions.deny).toContain(
+      `Read(/${root}/**/.env)`,
+    );
   });
 
   it("reports no protection when the settings file cannot be changed", async () => {
@@ -371,7 +373,7 @@ describe("uninstall", () => {
     await exec(root, ["install", "--agent", "claude-code", "--yes"]);
     const deny = json(root, ".claude/settings.local.json").permissions.deny;
     expect(deny[0]).toBe("Bash(rm *)");
-    expect(deny).toContain("Read(/**/.env)");
+    expect(deny).toContain(`Read(/${root}/**/.env)`);
     await exec(root, ["uninstall"]);
     expect(json(root, ".claude/settings.local.json")).toEqual(JSON.parse(mine));
   });

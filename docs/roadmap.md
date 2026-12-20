@@ -57,7 +57,9 @@ adapter, it can use agent mode.
 - Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
   write them there with consent, as for Hermes.
 - Windows support (a PowerShell staleness check and Windows CI).
-- Claude Code linked worktrees, whose local settings live in the main checkout.
+- Done in `dev`: Claude Code in a linked worktree reads the worktree's own local settings
+  too (checked live), so the warning is gone; secret-file rules are now absolute, so a
+  session started in a subfolder no longer misses the root's secrets.
 - Live checks still open:
   - OpenCode: stop hooks in the interactive TUI (`opencode run` exits with the turn and
     never runs them), and whether a forked session with a `parentID` skips its hooks.
