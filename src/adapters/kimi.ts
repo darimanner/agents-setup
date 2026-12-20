@@ -1,0 +1,152 @@
+import { approvalId } from "../core/fingerprint.js";
+import { expandForExceptions, ruleSet } from "../core/permissions.js";
+import { usedApprovals } from "../core/plan.js";
+import { listMatchingFiles } from "../core/repo.js";
+import { claudeAgentFile, subagentOps } from "../core/subagents.js";
+import type { McpServer } from "../core/types.js";
+import { instructions } from "./codex.js";
+import type { Adapter, AdapterContext } from "./types.js";
+
+const NAME = "Kimi Code";
+const RULES = ".kimi-code/AGENTS.md";
+const MCP = ".kimi-code/mcp.json";
+const LOCAL = ".kimi-code/local.toml";
+const GLOBAL_HOOKS = "Kimi Code runs hooks only from its global config.toml";
+
+const exactRef = (value: string) => /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value)?.[1];
+const hasRef = (value: string) => value.includes("${");
+
+/**
+ * Kimi Code expands no `${VAR}`: a stdio server inherits its environment, and an http server
+ * can take a bearer token from one variable. Returns why the server cannot be written otherwise.
+ */
+function serverConfig(server: McpServer): Record<string, unknown> | string {
+  if (server.transport === "http") {
+    const url = server.url ?? "";
+    if (hasRef(url)) return "its url uses a variable";
+    const config: Record<string, unknown> = { transport: "http", url };
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(server.headers ?? {})) {
+      const bearer = /^Bearer \$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value)?.[1];
+      if (bearer && name.toLowerCase() === "authorization") config.bearerTokenEnvVar = bearer;
+      else if (!hasRef(value)) headers[name] = value;
+      else return `header ${name} uses a variable`;
+    }
+    if (Object.keys(headers).length > 0) config.headers = headers;
+    return config;
+  }
+  const command = server.command ?? "";
+  const args = server.args ?? [];
+  if (hasRef(command) || args.some(hasRef)) return "its command or args use a variable";
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(server.env ?? {})) {
+    if (exactRef(value) === name) continue;
+    if (hasRef(value)) return `env ${name} must be plain text or \${${name}}`;
+    env[name] = value;
+  }
+  return {
+    command,
+    ...(args.length > 0 && { args }),
+    ...(Object.keys(env).length > 0 && { env }),
+  };
+}
+
+function plan(ctx: AdapterContext) {
+  // Kimi Code reads `.agents/agents` and `.agents/skills` only at the repo root.
+  const nested = ctx.contents.filter((c) => c.meta.path !== ".");
+  const { operations, warnings } = subagentOps(
+    nested,
+    (name) => `.kimi-code/agents/${name}.md`,
+    claudeAgentFile,
+    NAME,
+  );
+  const servers = new Set<string>();
+
+  const rules = ctx.contents.flatMap((c) => c.rules);
+  if (rules.length > 0) {
+    operations.push({ kind: "write", path: RULES, content: instructions(rules), readonly: true });
+  }
+  for (const content of nested) {
+    for (const skill of content.skills) {
+      operations.push({
+        kind: "symlink",
+        path: `.kimi-code/skills/${skill.name}`,
+        target: `../../${skill.layer}/.agents/skills/${skill.name}`,
+      });
+      warnings.push(
+        `Skill "${skill.name}" from ${skill.layer} is offered in the whole repo: ${NAME} reads skills only at the repo root`,
+      );
+    }
+  }
+  for (const content of ctx.contents) {
+    for (const server of content.mcp) {
+      // validate allows the same server in two layers only when identical: plan it once.
+      if (servers.has(server.name)) continue;
+      servers.add(server.name);
+      const config = serverConfig(server);
+      if (typeof config === "string") {
+        warnings.push(
+          `MCP server "${server.name}" is skipped: ${config}, and ${NAME} expands none`,
+        );
+        continue;
+      }
+      operations.push({
+        kind: "merge-json",
+        path: MCP,
+        key: ["mcpServers", server.name],
+        value: config,
+        approval: approvalId("mcp", server.layer, server.name),
+      });
+      if (server.layer !== ".") {
+        warnings.push(
+          `MCP server "${server.name}" from ${server.layer} is active for the whole project: ${NAME} reads one mcp.json`,
+        );
+      }
+    }
+    for (const hook of content.hooks) {
+      warnings.push(`Hook "${hook.name}" is skipped: ${GLOBAL_HOOKS}`);
+    }
+    for (const plugin of content.plugins) {
+      if (plugin.agent !== "kimi") continue;
+      warnings.push(`Plugin "${plugin.name}" is skipped: ${NAME} plugins are not supported yet`);
+    }
+  }
+
+  // A deny beats an allow, as in Claude Code. Absolute patterns hold wherever Kimi Code was
+  // started; local.toml is per checkout anyway.
+  const secrets = ruleSet(ctx.contents);
+  const reads = expandForExceptions(secrets, listMatchingFiles(ctx.root, secrets.deny));
+  for (const path of [...reads.globs, ...reads.files]) {
+    const pattern = `Read(${ctx.root}/${path})`;
+    operations.push({
+      kind: "merge-json-item",
+      path: LOCAL,
+      key: ["permission", "rules"],
+      id: pattern,
+      value: { decision: "deny", pattern, reason: "agents-setup: secret file" },
+    });
+  }
+  for (const glob of reads.expanded) {
+    warnings.push(
+      `${NAME}: ${glob} is enforced per file because of an exception; run agents-setup sync after adding such a file`,
+    );
+  }
+  if (ctx.autoSync) {
+    warnings.push(`Auto-sync is skipped: ${GLOBAL_HOOKS}; run agents-setup sync after a pull`);
+  }
+  warnings.push(
+    `${NAME} reads .kimi-code/mcp.json and local.toml only in a trusted project: accept the trust prompt once`,
+  );
+
+  return {
+    agent: "kimi" as const,
+    scopes: ctx.scopes,
+    readProtection: "partial" as const,
+    readProtectionFile: LOCAL,
+    operations,
+    approvals: usedApprovals(ctx.approvals, operations),
+    warnings,
+  };
+}
+
+export const kimi: Adapter = { id: "kimi", name: NAME, plan };

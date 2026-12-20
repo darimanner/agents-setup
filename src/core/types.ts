@@ -6,7 +6,8 @@ export type AgentId =
   | "grok-build"
   | "copilot"
   | "antigravity"
-  | "grok";
+  | "grok"
+  | "kimi";
 
 export const AGENT_IDS: readonly AgentId[] = [
   "claude-code",
@@ -17,6 +18,7 @@ export const AGENT_IDS: readonly AgentId[] = [
   "copilot",
   "antigravity",
   "grok",
+  "kimi",
 ];
 
 /** Old ids that still work on the command line and in `plugins.yaml`. */

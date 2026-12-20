@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { kimi } from "../src/adapters/kimi.js";
+import type { Operation } from "../src/core/plan.js";
+import { makeRepo, planWith } from "./helpers.js";
+
+const RULES = ".kimi-code/AGENTS.md";
+const MCP = ".kimi-code/mcp.json";
+const LOCAL = ".kimi-code/local.toml";
+
+const content = (ops: Operation[], path: string) => {
+  const op = ops.find((o) => o.path === path);
+  return op?.kind === "write" ? op.content : undefined;
+};
+const servers = (ops: Operation[]) =>
+  Object.fromEntries(
+    ops.flatMap((op) => (op.kind === "merge-json" && op.path === MCP ? [[op.key[1], op]] : [])),
+  );
+
+describe("kimi adapter: rules", () => {
+  it("writes every rule into one .kimi-code/AGENTS.md, scoped ones with their paths", () => {
+    const { operations } = planWith(kimi, {
+      ".agents/rules/general.md": "- Be clear.\n",
+      ".agents/rules/ts.md": '---\npaths: ["src/**/*.ts"]\n---\n- Types.\n',
+      "web/.agents/rules/react.md": "- Hooks.\n",
+    });
+    const text = content(operations, RULES) ?? "";
+    expect(text).toContain("## .agents/rules/general.md\n\n- Be clear.");
+    expect(text).toContain("## .agents/rules/ts.md (for files matching src/**/*.ts)\n\n- Types.");
+    expect(text).toContain("## web/.agents/rules/react.md (for files matching web/**)");
+    expect(operations.find((o) => o.path === RULES)).toMatchObject({ readonly: true });
+  });
+
+  it("writes no AGENTS.md copy without rules", () => {
+    const { operations } = planWith(kimi, { "README.md": "x\n" });
+    expect(content(operations, RULES)).toBeUndefined();
+  });
+});
+
+describe("kimi adapter: skills and subagents", () => {
+  // Kimi Code reads .agents/skills and .agents/agents at the repo root itself.
+  it("writes nothing for root skills and subagents", () => {
+    const { operations } = planWith(kimi, {
+      ".agents/skills/fmt/SKILL.md": "---\nname: fmt\ndescription: Format\n---\nRun it.\n",
+      ".agents/agents/helper.md": "---\nname: helper\ndescription: Helps\n---\nHelp.\n",
+    });
+    expect(operations.filter((o) => /^\.kimi-code\/(skills|agents)\//.test(o.path))).toEqual([]);
+  });
+
+  it("links a nested layer's skill and copies its subagent into .kimi-code", () => {
+    const { operations, warnings } = planWith(kimi, {
+      "web/.agents/skills/ui/SKILL.md": "---\nname: ui\ndescription: UI\n---\nDo UI.\n",
+      "web/.agents/agents/designer.md": "---\nname: designer\ndescription: Designs\n---\nDesign.\n",
+    });
+    expect(operations).toContainEqual({
+      kind: "symlink",
+      path: ".kimi-code/skills/ui",
+      target: "../../web/.agents/skills/ui",
+    });
+    expect(content(operations, ".kimi-code/agents/designer.md")).toContain("name: designer");
+    expect(warnings).toContain(
+      'Skill "ui" from web is offered in the whole repo: Kimi Code reads skills only at the repo root',
+    );
+  });
+});
+
+describe("kimi adapter: MCP servers", () => {
+  it("writes stdio and http servers into .kimi-code/mcp.json, with approval", () => {
+    const { operations, approvals } = planWith(kimi, {
+      ".agents/mcp.yaml":
+        "servers:\n  gh:\n    transport: stdio\n    command: npx\n    args: [-y, gh-mcp]\n    env:\n      TOKEN: ${TOKEN}\n      LEVEL: debug\n  docs:\n    transport: http\n    url: https://example.com/mcp\n    headers:\n      Authorization: Bearer ${KEY}\n      X-Team: core\n",
+    });
+    const found = servers(operations);
+    // A stdio server inherits Kimi's environment, so `${TOKEN}` as TOKEN needs no entry.
+    expect(found.gh?.value).toEqual({
+      command: "npx",
+      args: ["-y", "gh-mcp"],
+      env: { LEVEL: "debug" },
+    });
+    expect(found.docs?.value).toEqual({
+      transport: "http",
+      url: "https://example.com/mcp",
+      headers: { "X-Team": "core" },
+      bearerTokenEnvVar: "KEY",
+    });
+    expect(found.gh?.approval).toBeDefined();
+    expect(approvals.map((a) => a.id)).toContain(found.gh?.approval);
+  });
+
+  it("skips a server whose variables Kimi Code cannot expand", () => {
+    const { operations, warnings } = planWith(kimi, {
+      ".agents/mcp.yaml":
+        "servers:\n  api:\n    transport: http\n    url: https://example.com/mcp\n    headers:\n      X-Key: ${KEY}\n",
+    });
+    expect(servers(operations).api).toBeUndefined();
+    expect(warnings).toContain(
+      'MCP server "api" is skipped: header X-Key uses a variable, and Kimi Code expands none',
+    );
+  });
+});
+
+describe("kimi adapter: hooks, plugins and auto-sync", () => {
+  it("skips hooks and plugins with a warning and plans no auto-sync", () => {
+    const { operations, warnings } = planWith(
+      kimi,
+      {
+        ".agents/hooks.yaml": "hooks:\n  guard:\n    event: before-tool\n    command: ./check.sh\n",
+        ".agents/plugins.yaml": "plugins:\n  kimi:\n    - name: tools\n      source: ./tools\n",
+      },
+      makeRepo({}),
+      { autoSync: { cli: "/x/main.js" } },
+    );
+    expect(warnings).toContain(
+      'Hook "guard" is skipped: Kimi Code runs hooks only from its global config.toml',
+    );
+    expect(warnings).toContain(
+      'Plugin "tools" is skipped: Kimi Code plugins are not supported yet',
+    );
+    expect(warnings).toContain(
+      "Auto-sync is skipped: Kimi Code runs hooks only from its global config.toml; run agents-setup sync after a pull",
+    );
+    expect(operations.some((o) => o.path.includes("autosync"))).toBe(false);
+  });
+});
+
+describe("kimi adapter: secret files", () => {
+  it("denies Read on the secret globs in .kimi-code/local.toml, anchored to the repo", () => {
+    const root = makeRepo({});
+    const plan = planWith(kimi, { "README.md": "x\n" }, root);
+    const rules = plan.operations.filter((o) => o.path === LOCAL);
+    expect(rules.length).toBeGreaterThan(0);
+    for (const op of rules) {
+      expect(op).toMatchObject({ kind: "merge-json-item", key: ["permission", "rules"] });
+      expect(op.approval).toBeUndefined();
+    }
+    const values = rules.map((o) => (o.kind === "merge-json-item" ? o.value : undefined));
+    expect(values).toContainEqual({
+      decision: "deny",
+      pattern: `Read(${root}/**/.env)`,
+      reason: "agents-setup: secret file",
+    });
+    expect(plan.readProtection).toBe("partial");
+    expect(plan.readProtectionFile).toBe(LOCAL);
+  });
+
+  it("lists files one by one where an exception touches a glob", () => {
+    const root = makeRepo({});
+    const plan = planWith(
+      kimi,
+      { ".gitignore": ".env.prod\n", ".env.example": "A=\n", ".env.prod": "A=2\n" },
+      root,
+    );
+    const patterns = plan.operations.flatMap((o) =>
+      o.kind === "merge-json-item" && o.path === LOCAL
+        ? [(o.value as { pattern: string }).pattern]
+        : [],
+    );
+    expect(patterns).toContain(`Read(${root}/.env.prod)`);
+    expect(patterns).not.toContain(`Read(${root}/**/.env.*)`);
+  });
+
+  it("warns that project config needs a trusted workspace", () => {
+    const { warnings } = planWith(kimi, { "README.md": "x\n" });
+    expect(warnings).toContain(
+      "Kimi Code reads .kimi-code/mcp.json and local.toml only in a trusted project: accept the trust prompt once",
+    );
+  });
+});
