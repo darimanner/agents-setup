@@ -1,6 +1,6 @@
 import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
-import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
+import { HOOK_RUNNER, type HookSpec, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
 import { ruleSet } from "../core/permissions.js";
 import type { Operation } from "../core/plan.js";
@@ -30,15 +30,16 @@ const hookOp = (key: string, value: unknown, approval?: string): Operation => ({
   ...(approval !== undefined && { approval }),
 });
 
-function hookValue(hook: Hook): unknown {
+function hookValue(hook: Hook, root: string): unknown {
   // The agent's hooks run in `.agents/`, which `git -C .` finds the repo from.
-  const command = runnerCommand("antigravity", ".", {
+  const spec: HookSpec = {
     event: hook.event,
     layer: hook.layer,
     format: "antigravity",
     ...(hook.match !== undefined && { match: hook.match }),
     command: hook.command,
-  });
+  };
+  const command = runnerCommand("antigravity", ".", spec, root);
   switch (hook.event) {
     case "before-tool":
       return grouped("PreToolUse", hook.match ?? "*", command);
@@ -157,7 +158,7 @@ function plan(ctx: AdapterContext) {
       operations.push(
         hookOp(
           `agents-setup:${hook.layer}:${hook.name}`,
-          hookValue(hook),
+          hookValue(hook, ctx.root),
           approvalId("hook", hook.layer, hook.name),
         ),
       );
@@ -180,12 +181,12 @@ function plan(ctx: AdapterContext) {
   // Decided at read time by agents-setup's own runner, which only narrows access: no approval.
   // `run_command` can still read a secret file, hence partial. Antigravity's own permissions
   // are global, so none are written.
-  const deny = runnerCommand("antigravity", ".", {
-    event: "deny-read",
-    layer: ".",
-    format: "antigravity",
-    ...ruleSet(ctx.contents),
-  });
+  const deny = runnerCommand(
+    "antigravity",
+    ".",
+    { event: "deny-read", layer: ".", format: "antigravity", ...ruleSet(ctx.contents) },
+    ctx.root,
+  );
   operations.push(
     hookOp("agents-setup:secrets", grouped("PreToolUse", "read_file|write_file|edit_file", deny)),
     { kind: "write", path: hookRunnerPath("antigravity"), content: HOOK_RUNNER, readonly: true },
@@ -193,7 +194,7 @@ function plan(ctx: AdapterContext) {
   if (ctx.autoSync) {
     operations.push(
       ...autosyncFiles("antigravity", ctx.root, ctx.autoSync.cli),
-      hookOp(AUTOSYNC_ID, flat("SessionStart", autosyncCommand("antigravity", "."))),
+      hookOp(AUTOSYNC_ID, flat("SessionStart", autosyncCommand("antigravity", ".", ctx.root))),
     );
   }
   warnings.push(

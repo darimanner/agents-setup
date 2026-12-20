@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { expandBraces } from "../core/glob.js";
-import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
+import { HOOK_RUNNER, type HookSpec, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
 import { ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
@@ -118,13 +118,14 @@ function plan(ctx: AdapterContext) {
     }
     for (const hook of content.hooks) {
       // Project hooks run from the project root, so "." finds the repo.
-      const command = runnerCommand("grok-build", ".", {
+      const spec: HookSpec = {
         event: hook.event,
         layer: hook.layer,
         format: "cursor",
         ...(hook.match !== undefined && { match: hook.match }),
         command: hook.command,
-      });
+      };
+      const command = runnerCommand("grok-build", ".", spec, ctx.root);
       const matcher = hook.event === "before-tool" ? hook.match : undefined;
       operations.push({
         kind: "merge-json-item",
@@ -146,12 +147,12 @@ function plan(ctx: AdapterContext) {
   // Decided at read time, so exceptions need no per-file rules; agents-setup's own code that
   // only narrows access, so no approval. Terminal and MCP reads stay open: partial.
   const rules = ruleSet(ctx.contents);
-  const deny = runnerCommand("grok-build", ".", {
-    event: "deny-read",
-    layer: ".",
-    format: "cursor",
-    ...rules,
-  });
+  const deny = runnerCommand(
+    "grok-build",
+    ".",
+    { event: "deny-read", layer: ".", format: "cursor", ...rules },
+    ctx.root,
+  );
   operations.push({
     kind: "merge-json-item",
     path: HOOKS,
@@ -165,7 +166,7 @@ function plan(ctx: AdapterContext) {
       path: HOOKS,
       key: ["hooks", "sessionStart"],
       id: AUTOSYNC_ID,
-      value: { command: autosyncCommand("grok-build", "."), timeout: 60 },
+      value: { command: autosyncCommand("grok-build", ".", ctx.root), timeout: 60 },
     });
   }
   if (plansVersion(ctx.root)) {

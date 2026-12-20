@@ -7,7 +7,14 @@ import { AUTOSYNC_ID, autosyncFiles, autosyncPath } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
 import { globToRegExp } from "../core/glob.js";
-import { HOOK_RUNNER, type HookSpec, hookRunnerPath, shellQuote } from "../core/hook-runner.js";
+import {
+  HOOK_RUNNER,
+  type HookSpec,
+  hookRunnerPath,
+  nodeCommand,
+  onWindows,
+  shellQuote,
+} from "../core/hook-runner.js";
 import { layerPrefix } from "../core/load.js";
 import { isDenied, type RuleSet, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
@@ -47,7 +54,9 @@ function serverConfig(server: McpServer): Record<string, unknown> {
  */
 function runnerEntry(root: string, spec: HookSpec, matcher?: string): Record<string, unknown> {
   const runner = join(root, hookRunnerPath("hermes"));
-  const command = `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(JSON.stringify(spec))}`;
+  const command = onWindows()
+    ? nodeCommand(root, hookRunnerPath("hermes"), spec)
+    : `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(JSON.stringify(spec))}`;
   return { ...(matcher !== undefined && { matcher }), command, timeout: 60 };
 }
 
@@ -63,6 +72,8 @@ export const AUTOSYNC_EVENT = "on_session_start";
  * A `cwd` JSON escapes (a quote or backslash in the path) never matches, so nothing runs.
  */
 export function hermesAutosyncEntry(root: string): Record<string, unknown> {
+  // The Windows script makes the same cwd check itself.
+  if (onWindows()) return { command: nodeCommand(root, autosyncPath("hermes")), timeout: 60 };
   const script = `d=$(grep -o '"cwd": *"[^"]*"' | head -n 1 | sed 's/.*"\\([^"]*\\)"$/\\1/'); case "$d/" in "$0"/*) sh "$0/${autosyncPath("hermes")}" </dev/null >/dev/null 2>&1;; esac; exit 0`;
   return { command: `sh -c ${shellQuote(script)} ${shellQuote(root)}`, timeout: 60 };
 }

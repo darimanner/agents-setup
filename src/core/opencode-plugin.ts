@@ -25,7 +25,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const runner = join(root, "${hookRunnerPath("opencode")}");
-const autosync = join(root, "${autosyncPath("opencode")}");
+const autosync = join(root, "${autosyncPath("opencode").replace(/\.mjs$/, ".sh")}");
+const autosyncWindows = join(root, "${autosyncPath("opencode").replace(/\.sh$/, ".mjs")}");
 const EDIT_TOOLS = /^(edit|write|multiedit|patch|apply_patch)$/i;
 
 function loadSpecs() {
@@ -108,6 +109,7 @@ function handlers(directory) {
     },
     async start() {
       if (existsSync(autosync)) await run("/bin/sh", [autosync], "");
+      else if (existsSync(autosyncWindows)) await run("node", [autosyncWindows], "");
       await each("session-start", JSON.stringify({ cwd }));
     },
     async stop() {

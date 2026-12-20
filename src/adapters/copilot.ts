@@ -1,7 +1,13 @@
 import { AUTOSYNC_ID, autosyncCommand, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { expandBraces } from "../core/glob.js";
-import { HOOK_RUNNER, hookRunnerPath, runnerCommand } from "../core/hook-runner.js";
+import {
+  HOOK_RUNNER,
+  type HookSpec,
+  hookRunnerPath,
+  onWindows,
+  runnerCommand,
+} from "../core/hook-runner.js";
 import { rootPaths } from "../core/load.js";
 import { ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
@@ -30,9 +36,10 @@ const EVENTS: Record<HookEvent, string> = {
 // Claude names match where Copilot applies Claude semantics, runtime names under its regex.
 const EDIT_TOOLS = "Write|Edit|create|edit|apply_patch";
 
-const entry = (bash: string, timeoutSec: number, matcher?: string) => ({
+// Copilot runs the `powershell` command on Windows and `bash` elsewhere.
+const entry = (command: string, timeoutSec: number, matcher?: string) => ({
   type: "command",
-  bash,
+  [onWindows() ? "powershell" : "bash"]: command,
   ...(matcher !== undefined && { matcher }),
   timeoutSec,
 });
@@ -120,13 +127,14 @@ function plan(ctx: AdapterContext) {
       }
     }
     for (const hook of content.hooks) {
-      const command = runnerCommand("copilot", ".", {
+      const spec: HookSpec = {
         event: hook.event,
         layer: hook.layer,
         format: "copilot",
         ...(hook.match !== undefined && { match: hook.match }),
         command: hook.command,
-      });
+      };
+      const command = runnerCommand("copilot", ".", spec, ctx.root);
       const matcher =
         hook.event === "after-edit"
           ? EDIT_TOOLS
@@ -158,12 +166,12 @@ function plan(ctx: AdapterContext) {
 
   // Decided at read time by agents-setup's own runner, which only narrows access: no
   // approval. Shell, grep and MCP reads stay open, hence partial.
-  const deny = runnerCommand("copilot", ".", {
-    event: "deny-read",
-    layer: ".",
-    format: "copilot",
-    ...ruleSet(ctx.contents),
-  });
+  const deny = runnerCommand(
+    "copilot",
+    ".",
+    { event: "deny-read", layer: ".", format: "copilot", ...ruleSet(ctx.contents) },
+    ctx.root,
+  );
   operations.push(
     { kind: "merge-json", path: HOOKS, key: ["version"], value: 1 },
     {
@@ -181,7 +189,7 @@ function plan(ctx: AdapterContext) {
       path: HOOKS,
       key: ["hooks", "SessionStart"],
       id: AUTOSYNC_ID,
-      value: entry(autosyncCommand("copilot", "."), 60),
+      value: entry(autosyncCommand("copilot", ".", ctx.root), 60),
     });
   }
 

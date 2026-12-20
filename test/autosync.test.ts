@@ -31,7 +31,7 @@ function installScript(root: string, cli: string) {
 }
 
 const runHook = (root: string, cwd = root, path = process.env.PATH) =>
-  spawnSync("/bin/sh", ["-c", autosyncCommand("claude-code", "$CLAUDE_PROJECT_DIR")], {
+  spawnSync("/bin/sh", ["-c", autosyncCommand("claude-code", "$CLAUDE_PROJECT_DIR", root)], {
     cwd,
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, PATH: path },

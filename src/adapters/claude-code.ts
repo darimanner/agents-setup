@@ -120,7 +120,7 @@ function plan(ctx: AdapterContext) {
         path: SETTINGS,
         key: ["hooks", EVENTS[hook.event]],
         id: `${hook.layer}:${hook.name}`,
-        value: hookEntry("claude-code", "$CLAUDE_PROJECT_DIR", EDIT_TOOLS, hook),
+        value: hookEntry("claude-code", "$CLAUDE_PROJECT_DIR", EDIT_TOOLS, hook, ctx.root),
         approval: approvalId("hook", hook.layer, hook.name),
       });
     }
@@ -169,7 +169,7 @@ function plan(ctx: AdapterContext) {
       path: SETTINGS,
       key: ["hooks", "SessionStart"],
       id: AUTOSYNC_ID,
-      value: autosyncEntry("claude-code", "$CLAUDE_PROJECT_DIR"),
+      value: autosyncEntry("claude-code", "$CLAUDE_PROJECT_DIR", ctx.root),
     });
   }
   if (ctx.contents.some((c) => c.hooks.length > 0)) {
