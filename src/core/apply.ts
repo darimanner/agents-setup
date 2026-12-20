@@ -106,6 +106,12 @@ function hashFile(abs: string): string {
   return sha256(readFileSync(abs));
 }
 
+/** Plans record link targets with `/`; Windows reads them back with `\`. */
+function linkTarget(abs: string): string {
+  const target = readlinkSync(abs);
+  return sep === "\\" ? target.replaceAll("\\", "/") : target;
+}
+
 /** sha256 over a folder's files and their contents, to tell a copy's edits from ours. */
 function hashTree(abs: string): string {
   const files = readdirSync(abs, { recursive: true, encoding: "utf8" })
@@ -173,7 +179,8 @@ class Writer {
 
   backup(path: string, abs: string): void {
     if (this.dryRun) return;
-    const target = join(this.backupDir, path);
+    // A file outside the repo has an absolute path: on Windows its drive's colon must go.
+    const target = join(this.backupDir, path.replace(/^([A-Za-z]):/, "$1"));
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(abs, target);
   }
@@ -319,7 +326,7 @@ export function applyPlan(
       }
       writer.removeCopy(abs);
     } else if (stat) {
-      const current = stat.isSymbolicLink() ? readlinkSync(abs) : undefined;
+      const current = stat.isSymbolicLink() ? linkTarget(abs) : undefined;
       if (current === undefined || prev === undefined || current !== prev) {
         skip(path, NOT_OURS);
         return;
@@ -399,7 +406,7 @@ export function applyPlan(
     if (copy !== undefined && stat.isDirectory() && hashTree(abs) === copy) {
       writer.removeCopy(abs);
       report.removed.push(path);
-    } else if (stat.isSymbolicLink() && readlinkSync(abs) === target) {
+    } else if (stat.isSymbolicLink() && linkTarget(abs) === target) {
       writer.remove(abs);
       report.removed.push(path);
     } else {
