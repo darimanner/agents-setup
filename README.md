@@ -24,7 +24,7 @@ parts of the codebase they belong to.
 
 > [!NOTE]
 > Version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly Cursor),
-> GitHub Copilot and Antigravity work today, with the CLI or in agent mode. See
+> GitHub Copilot, Antigravity and grok work today, with the CLI or in agent mode. See
 > [Status](#status).
 
 ## Why
@@ -194,13 +194,15 @@ source. agents-setup makes different choices:
 | [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓         | ✓            | ✓            | by hand | ✓            | partial      |
 | [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
 | [Antigravity](docs/agents/antigravity.md) | ✓             | native | native    | ✓            | ✓            | none    | ✓            | partial      |
+| [grok](docs/agents/grok.md)               | ✓             | ✓      | ✓         | ✓            | ✓            | none    | ✓            | partial      |
 
 - **native**: the agent reads `.agents/skills/` itself, nothing is written.
 - **with consent**: Hermes keeps these only in its global config, so they are written there
   only if you allow it.
 - **Secret files**: how firmly the agent keeps `.env` files and keys away; see
   [docs/security.md](docs/security.md#secret-files).
-- Kimi and the `grok` CLI are planned for 1.4. Any other agent can follow the skill by
+- grok is the terminal agent of Grok Build; the Grok Build row covers its editor. Kimi Code
+  is planned for 1.4. Any other agent can follow the skill by
   hand in [agent mode](docs/agent-mode.md#agents-without-an-adapter).
 
 Per-agent details: [docs/agents/](docs/agents/README.md).
@@ -211,7 +213,7 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
   `validate`, `skill install`, `template create` and `template update`, for Claude Code, Codex, OpenCode,
-  Hermes Agent, Grok Build, GitHub Copilot and Antigravity.
+  Hermes Agent, Grok Build, GitHub Copilot, Antigravity and grok.
 - macOS and Linux. Windows is not supported yet.
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 

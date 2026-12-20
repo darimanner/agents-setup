@@ -26,6 +26,7 @@ so it works in every project:
 | Grok Build   | `~/.agents/skills/agents-setup/`        |
 | Copilot      | `~/.agents/skills/agents-setup/`        |
 | Antigravity  | `~/.gemini/config/skills/agents-setup/` |
+| grok         | `~/.agents/skills/agents-setup/`        |
 
 Hermes uses `$HERMES_HOME` instead of `~/.hermes` when it is set. This is the one thing agents-setup installs outside a project, and only when you run this
 command. Run it again after an update to get the new version. A copy you changed is left
