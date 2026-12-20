@@ -70,7 +70,7 @@ function serverConfig(server: McpServer): Record<string, unknown> | string {
 }
 
 /** All rules in one text: Codex has no rules folder, but reads `developer_instructions`. */
-function instructions(rules: Rule[]): string {
+export function instructions(rules: Rule[]): string {
   const parts = rules.map((rule) => {
     const paths = rootPaths(rule);
     const scope = paths ? ` (for files matching ${paths.join(", ")})` : "";

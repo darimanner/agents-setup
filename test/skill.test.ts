@@ -92,9 +92,9 @@ describe("skill install", () => {
   });
 
   it("rejects an unknown agent before writing anything", async () => {
-    const result = await exec("skill", "install", "--agent", "claude-code", "--agent", "kimi");
+    const result = await exec("skill", "install", "--agent", "claude-code", "--agent", "aider");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain("Unknown agent: kimi");
+    expect(result.stderr).toContain("Unknown agent: aider");
     expect(existsSync(join(home, ".claude"))).toBe(false);
   });
 
