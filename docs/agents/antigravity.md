@@ -9,7 +9,7 @@ IDE and the CLI: all three read the workspace files below.
 | Layer content | Where it goes                                                         | Per folder                              |
 | ------------- | --------------------------------------------------------------------- | --------------------------------------- |
 | `AGENTS.md`   | nothing to do: read natively                                          | yes, nested files apply to their folder |
-| rules         | copies in `.agents/.state/antigravity/rules/`, listed in `rules.json` | yes, through `trigger: glob`            |
+| rules         | copies in `.agents/.state/antigravity/rules/`, listed in `rules.json` | yes, the model decides from the paths   |
 | skills        | nothing to do: read from every `.agents/skills/` above the session    | yes, in sessions started in or below it |
 | subagents     | nothing to do: read from `.agents/agents/`                            | as skills                               |
 | MCP servers   | `.agents/mcp_config.json`                                             | no, active for the whole project        |
@@ -19,13 +19,18 @@ IDE and the CLI: all three read the workspace files below.
 
 Rules: Antigravity drops a rule in `.agents/rules/` that has no `trigger` in its
 frontmatter, without a message, and scans a rules folder one level deep. agents-setup
-therefore writes copies with `trigger: always_on`, or `trigger: glob` and a comma-separated
-`globs` string when the rule has `paths`, and registers the folder once in `.agents/rules.json`
-(`entries`). Antigravity matches globs against absolute paths, so each glob gets a `**/`
-prefix (`src/**/*.ts` becomes `**/src/**/*.ts`). A nested layer's rules go through the same
-file, with their folder in the globs. A rule whose glob holds a comma is skipped with a
-warning, since a comma-separated list cannot say it. A `trigger` key in your own rule file is
-accepted and ignored.
+therefore writes copies with `trigger: always_on`, and registers the folder once in
+`.agents/rules.json` (`entries`). A rule with `paths` gets `trigger: model_decision` and a
+`description` that lists its paths ("Applies when you read or edit files matching:
+src/**/*.ts"), after the rule's own `description` if it has one. Antigravity shows the model
+only that description and loads the rule when the model decides it applies. A nested layer's
+rules go through the same file, with their folder in the paths. A `trigger` key in your own
+rule file is accepted and ignored.
+
+Why not `trigger: glob`: Antigravity documents it, but in `agy` 1.5.31 and 1.6.0 and in the
+IDE a glob rule never applied, whether the agent read, edited or `@`-mentioned a matching
+file, with the file open in the editor, and with the `globs` value quoted, bare, relative,
+as a list or under `glob:`. It was not even listed among the rules the agent had.
 
 MCP servers: stdio servers get `command`, `args` and `env`; an `env` entry that is only
 `${NAME}` is left out, because the server inherits the agent's environment. Remote servers
@@ -72,15 +77,14 @@ The same four checks passed in the Antigravity IDE on the same day, in a real pr
 workspace MCP server (`context7`), and the secret-file hook, which denied reading a `.key`
 file with the reason in its message.
 
-Not working: rules with `paths` (`trigger: glob`) did not apply in `agy -p` print mode,
-neither when the agent read nor when it edited a matching file, and not for a `**/*` glob
-either. They did not apply in the IDE either, when the agent read a matching `.yaml` file
-and when that file was open in the editor. Antigravity's own documentation describes `glob`
-as a trigger, so the adapter still writes it, in case a later version applies it.
+Rules with `paths`, checked on 2026-12-20 with `agy` 1.6.0 print mode: written as
+`model_decision`, a rule for `config/**/*.yaml` applied when the agent read
+`config/app.yaml` and did not apply when it read `notes.txt`.
 
 ## Limits
 
-- Path-scoped rules did not apply in the CLI or the IDE (see above): treat them as inactive.
+- Rules with `paths` apply when the model judges they do, not by a strict path match: one
+  can be missed, or loaded for a file it does not cover.
 - Secret files are `partial`: `run_command` can still `cat` a file, and MCP tools are not
   covered.
 - agents-setup never writes a file tracked by git. If your team commits `.agents/rules.json`,
