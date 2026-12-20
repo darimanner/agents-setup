@@ -27,6 +27,7 @@ async function exec(...argv: string[]) {
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "agents-setup-home-"));
   vi.stubEnv("HOME", home);
+  vi.stubEnv("USERPROFILE", home);
   vi.stubEnv("HERMES_HOME", join(home, "hermes-profile"));
 });
 

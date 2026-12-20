@@ -13,7 +13,7 @@ import {
   stampPath,
 } from "../src/core/autosync.js";
 import { VERSION } from "../src/version.js";
-import { makeRepo, planWith, writeFiles } from "./helpers.js";
+import { makeRepo, planWith, windows, writeFiles } from "./helpers.js";
 
 const LAYERS = { "AGENTS.md": "# Root\n", ".agents/rules/a.md": "- A.\n", "src/x.ts": "" };
 
@@ -68,7 +68,7 @@ describe("auto-sync stamp", () => {
   });
 });
 
-describe("auto-sync script", () => {
+describe.skipIf(windows)("auto-sync script", () => {
   it("does nothing while the layers are unchanged", () => {
     const root = makeRepo({ ...LAYERS, "cli.mjs": FAKE_CLI });
     installScript(root, join(root, "cli.mjs"));

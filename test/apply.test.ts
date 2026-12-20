@@ -16,6 +16,9 @@ import type { ApprovalItem, Operation, Plan } from "../src/core/plan.js";
 import { sha256 } from "../src/core/stable.js";
 import { makeRepo, writeFiles } from "./helpers.js";
 
+// Windows reads link targets back with backslashes.
+const linkOf = (abs: string) => readlinkSync(abs).replaceAll("\\", "/");
+
 function plan(operations: Operation[], approvals: ApprovalItem[] = []): Plan {
   return { agent: "claude-code", scopes: ["."], operations, approvals, warnings: [] };
 }
@@ -289,14 +292,14 @@ describe("applyPlan symlinks", () => {
       undefined,
       options(),
     );
-    expect(readlinkSync(join(root, ".claude/skills/s"))).toBe("../../.agents/skills/a");
+    expect(linkOf(join(root, ".claude/skills/s"))).toBe("../../.agents/skills/a");
     applyPlan(
       root,
       plan([link(".claude/skills/s", "../../.agents/skills/b")]),
       first.state,
       options(),
     );
-    expect(readlinkSync(join(root, ".claude/skills/s"))).toBe("../../.agents/skills/b");
+    expect(linkOf(join(root, ".claude/skills/s"))).toBe("../../.agents/skills/b");
   });
 
   it("does not replace a real directory at a symlink path", () => {

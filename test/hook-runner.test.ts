@@ -9,7 +9,7 @@ import {
   hookRunnerPath,
   runnerCommand,
 } from "../src/core/hook-runner.js";
-import { makeRepo, writeFiles } from "./helpers.js";
+import { makeRepo, windows, writeFiles } from "./helpers.js";
 
 const RUNNER = hookRunnerPath("claude-code");
 
@@ -32,7 +32,8 @@ function runHook(root: string, spec: HookSpec, stdin: string, cwd = root) {
 const edit = (root: string, rel: string) =>
   JSON.stringify({ tool_name: "Edit", tool_input: { file_path: join(root, rel) } });
 
-describe("hook runner", () => {
+// The POSIX command form and sh hook commands; test/windows.test.ts runs the Windows form.
+describe.skipIf(windows)("hook runner", () => {
   it("runs an after-edit hook for a matching file in its layer, with {file}", () => {
     const root = setup({ "backend/app/x.py": "" });
     const spec: HookSpec = {

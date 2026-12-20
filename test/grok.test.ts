@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { grok } from "../src/adapters/grok.js";
 import type { Operation } from "../src/core/plan.js";
-import { planWith } from "./helpers.js";
+import { itPosix, planWith } from "./helpers.js";
 
 const RULES = ".grok/rules";
 const CONFIG = ".grok/config.toml";
@@ -70,7 +70,7 @@ describe("grok adapter: MCP servers", () => {
 });
 
 describe("grok adapter: hooks", () => {
-  it("writes a before-tool hook as a PreToolUse entry with the grok format and approval", () => {
+  itPosix("writes a before-tool hook as a PreToolUse entry, grok format, approval", () => {
     const { operations } = planWith(grok, {
       ".agents/hooks.yaml": HOOK_YAML("before-tool", "    match: Bash\n"),
     });
@@ -83,7 +83,7 @@ describe("grok adapter: hooks", () => {
     expect(JSON.stringify(entry)).toContain("./check.sh");
   });
 
-  it("denies secret files on every tool, fail-closed, and says the level is partial", () => {
+  itPosix("denies secret files on every tool, fail-closed, and says the level is partial", () => {
     const plan = planWith(grok, { ".agents/permissions.yaml": "read:\n  deny: ['vault/**']\n" });
     const [entry] = hooks(plan.operations, "PreToolUse");
     expect(entry).toMatchObject({ id: "agents-setup:secrets" });
@@ -100,7 +100,7 @@ describe("grok adapter: hooks", () => {
     expect(plan.readProtectionFile).toBe(HOOKS);
   });
 
-  it("registers auto-sync at session start only when it is on", () => {
+  itPosix("registers auto-sync at session start only when it is on", () => {
     const on = planWith(grok, { "AGENTS.md": "# Root\n" }, undefined, {
       autoSync: { cli: "/x/main.js" },
     });

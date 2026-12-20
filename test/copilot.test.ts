@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { copilot } from "../src/adapters/copilot.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { itPosix, makeRepo, planWith } from "./helpers.js";
 
 const SETTINGS = ".github/copilot/settings.local.json";
 const HOOKS = ".github/hooks/agents-setup.json";
@@ -114,7 +114,7 @@ describe("copilot adapter", () => {
     expect(warnings).toEqual([expect.stringContaining('"db" from frontend is active')]);
   });
 
-  it("maps hooks to Copilot's Claude-style events in its own hook file", () => {
+  itPosix("maps hooks to Copilot's Claude-style events in its own hook file", () => {
     const { operations, approvals } = planFor({
       ".agents/hooks.yaml":
         "hooks:\n  fmt: { event: after-edit, match: '**/*.py', command: 'ruff format {file}' }\n  guard: { event: before-tool, match: Bash, command: ./guard.sh }\n  hello: { event: session-start, command: echo hi }\n  bye: { event: stop, command: echo bye }\n",
@@ -179,7 +179,7 @@ describe("copilot adapter", () => {
 });
 
 describe("copilot secret files and auto-sync", () => {
-  it("denies secret reads with a PreToolUse hook on Read, without approval", () => {
+  itPosix("denies secret reads with a PreToolUse hook on Read, without approval", () => {
     const { operations, readProtection, readProtectionFile } = planWith(copilot, {});
     const read = operations.filter(isRead);
     expect(read).toHaveLength(1);
@@ -199,7 +199,7 @@ describe("copilot secret files and auto-sync", () => {
     expect(operations).toContainEqual(expect.objectContaining({ kind: "write", path: RUNNER }));
   });
 
-  it("checks for layer changes when a session starts", () => {
+  itPosix("checks for layer changes when a session starts", () => {
     const { operations } = planWith(copilot, {}, makeRepo({}), {
       autoSync: { cli: "/x/main.js" },
     });

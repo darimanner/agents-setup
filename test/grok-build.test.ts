@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { grokBuild } from "../src/adapters/grok-build.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith, writeFiles } from "./helpers.js";
+import { itPosix, makeRepo, planWith, writeFiles } from "./helpers.js";
 
 const HOOKS = ".cursor/hooks.json";
 const MCP = ".cursor/mcp.json";
@@ -104,7 +104,7 @@ describe("grok-build adapter", () => {
     expect(grokBuild.name).toBe("Grok Build (formerly Cursor)");
   });
 
-  it("maps hooks to Cursor events through its runner", () => {
+  itPosix("maps hooks to Cursor events through its runner", () => {
     const { operations, approvals } = planFor({
       ".agents/hooks.yaml":
         "hooks:\n  fmt: { event: after-edit, match: '**/*.py', command: 'ruff format {file}' }\n  guard: { event: before-tool, match: Shell, command: ./guard.sh }\n  hello: { event: session-start, command: echo hi }\n  bye: { event: stop, command: echo bye }\n",
@@ -141,7 +141,7 @@ describe("grok-build adapter", () => {
 });
 
 describe("grok-build secret files and auto-sync", () => {
-  it("denies secret reads with a beforeReadFile hook, without approval", () => {
+  itPosix("denies secret reads with a beforeReadFile hook, without approval", () => {
     const { operations, readProtection, readProtectionFile } = planWith(grokBuild, {});
     const read = operations.filter(isRead);
     expect(read).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("grok-build secret files and auto-sync", () => {
     expect(version(planWith(grokBuild, {}, root).operations)).toHaveLength(1);
   });
 
-  it("checks for layer changes when a session starts", () => {
+  itPosix("checks for layer changes when a session starts", () => {
     const root = makeRepo({});
     const { operations } = planWith(grokBuild, {}, root, { autoSync: { cli: "/x/main.js" } });
     expect(operations).toContainEqual({

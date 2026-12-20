@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { codex } from "../src/adapters/codex.js";
 import { hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { itPosix, makeRepo, planWith } from "./helpers.js";
 
 const CONFIG = ".codex/config.toml";
 const isPermission = (op: Operation) =>
@@ -86,7 +86,7 @@ describe("codex adapter", () => {
     );
   });
 
-  it("writes hooks that call the Codex runner and asks for a review", () => {
+  itPosix("writes hooks that call the Codex runner and asks for a review", () => {
     const { operations, warnings } = planFor({
       "backend/.agents/hooks.yaml":
         'hooks:\n  fmt:\n    event: after-edit\n    match: "**/*.py"\n    command: ruff format {file}\n',
@@ -133,7 +133,7 @@ describe("codex adapter", () => {
     const root = makeRepo({});
     writeFileSync(
       join(codexHome, "config.toml"),
-      `[projects."${root}"]\ntrust_level = "trusted"\n`,
+      `[projects.'${root}']\ntrust_level = "trusted"\n`,
     );
     const trusted = planFor(files, root);
     expect(trusted.operations).toHaveLength(1);

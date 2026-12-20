@@ -55,7 +55,8 @@ describe("Windows hook commands", () => {
     expect(settings).toHaveLength(2);
     for (const value of settings) {
       const command = (value as { hooks: { command: string }[] }).hooks[0]?.command;
-      expect(command?.startsWith(`node "${root}/.agents/.state/bin/`)).toBe(true);
+      const posix = root.replaceAll("\\", "/");
+      expect(command?.startsWith(`node "${posix}/.agents/.state/bin/`)).toBe(true);
     }
     expect(claude.operations.some((op) => op.path === autosyncPath("claude-code"))).toBe(true);
     expect(autosyncPath("claude-code")).toMatch(/\.mjs$/);
