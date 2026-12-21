@@ -122,6 +122,9 @@ describe("kimi adapter: hooks, plugins and auto-sync", () => {
   });
 });
 
+// Backslashes would read as glob escapes, so a Windows root goes out with forward slashes.
+const slashes = (path: string) => path.replaceAll("\\", "/");
+
 describe("kimi adapter: secret files", () => {
   it("denies Read on the secret globs in .kimi-code/local.toml, anchored to the repo", () => {
     const root = makeRepo({});
@@ -135,7 +138,7 @@ describe("kimi adapter: secret files", () => {
     const values = rules.map((o) => (o.kind === "merge-json-item" ? o.value : undefined));
     expect(values).toContainEqual({
       decision: "deny",
-      pattern: `Read(${root}/**/.env)`,
+      pattern: `Read(${slashes(root)}/**/.env)`,
       reason: "agents-setup: secret file",
     });
     expect(plan.readProtection).toBe("partial");
@@ -162,8 +165,8 @@ describe("kimi adapter: secret files", () => {
         ? [(o.value as { pattern: string }).pattern]
         : [],
     );
-    expect(patterns).toContain(`Read(${root}/.env.prod)`);
-    expect(patterns).not.toContain(`Read(${root}/**/.env.*)`);
+    expect(patterns).toContain(`Read(${slashes(root)}/.env.prod)`);
+    expect(patterns).not.toContain(`Read(${slashes(root)}/**/.env.*)`);
   });
 
   it("warns that project config needs a trusted workspace", () => {
