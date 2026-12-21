@@ -32,7 +32,8 @@ IDE a glob rule never applied, whether the agent read, edited or `@`-mentioned a
 file, with the file open in the editor, and with the `globs` value quoted, bare, relative,
 as a list or under `glob:`. It was not even listed among the rules the agent had. `agy`
 1.6.1 is the same: on 2026-12-21 a glob rule for `config/**/*.yaml` did not apply when the
-agent read `config/app.yaml`, while an `always_on` rule next to it did.
+agent read `config/app.yaml`, while an `always_on` rule next to it did. Going back to `glob`
+is tracked in [#65](https://github.com/darimanner/agents-setup/issues/65).
 
 MCP servers: stdio servers get `command`, `args` and `env`; an `env` entry that is only
 `${NAME}` is left out, because the server inherits the agent's environment. Remote servers

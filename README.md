@@ -23,7 +23,7 @@ MCP servers, hooks and plugins with your team through one folder in the repo, sc
 parts of the codebase they belong to.
 
 > [!NOTE]
-> Version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly Cursor),
+> Version 2. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly Cursor),
 > GitHub Copilot, Antigravity, grok and Kimi Code work today, with the CLI or in agent mode. See
 > [Status](#status).
 
@@ -56,28 +56,25 @@ shop/
     └── .agents/hooks.yaml      # ruff format after each edit
 ```
 
-A frontend developer who uses Claude Code installs only what applies to them:
+A frontend developer installs only what applies to them:
 
-```console
-$ npx agents-setup install --agent claude-code --scope frontend
-claude-code: scopes ., frontend
-  write .claude/rules/agents-setup/testing.md
-  write .claude/rules/agents-setup/frontend__react.md
-  write frontend/.claude/skills/ui-review
-  write .agents/.state/bin/autosync-claude-code.sh
-  write .agents/.state/stamp-claude-code
-  write .claude/settings.local.json
-  secret files: hard
-  waiting for approval:
-    mcp context7 (.): http https://mcp.context7.com/mcp
-  Review them and run agents-setup approve --agent claude-code.
-  6 changes, 0 removed, 0 skipped, 1 waiting for approval
+```bash
+npx agents-setup install --agent claude-code --scope frontend
 ```
 
-The backend hook is left out, `.env` files and keys are denied to the agent, the MCP server
-waits until they approve it, and none of the written files shows up in `git status`. A
-teammate on Grok Build or Codex runs the same command with their agent and gets `.cursor/` or
-`.codex/config.toml` from the same layers.
+The backend hook is left out, the MCP server waits until they approve it, and none of the
+written files shows up in `git status`. A teammate runs the same command with their own
+agent and gets the same layers in its format:
+
+| From the layers       | Claude Code                   | Codex                    | OpenCode                   | Grok Build                    |
+| --------------------- | ----------------------------- | ------------------------ | -------------------------- | ----------------------------- |
+| `testing` and `react` | `.claude/rules/agents-setup/` | `developer_instructions` | `instructions`             | `.cursor/rules/agents-setup/` |
+| `ui-review` skill     | `frontend/.claude/skills/`    | `.agents/skills/` as is  | `.agents/skills/` as is    | `.agents/skills/` as is       |
+| `context7`, approved  | `.mcp.json`                   | `.codex/config.toml`     | `.opencode/opencode.jsonc` | `.cursor/mcp.json`            |
+| `.env` files and keys | denied                        | denied                   | denied in part             | denied in part                |
+
+Codex and OpenCode find the `ui-review` skill when started in `frontend/` or below. How
+firmly each agent keeps secrets out: [security](docs/security.md#secret-files).
 
 ## How it works
 
@@ -206,7 +203,7 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
 
 ## Status
 
-- Version 1: the layer format and commands are stable. A change that older releases cannot
+- Version 2: the layer format and commands are stable. A change that older releases cannot
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
   `validate`, `skill install`, `template create` and `template update`, for Claude Code, Codex, OpenCode,
@@ -214,7 +211,7 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
 - macOS, Linux and Windows. On Windows hooks run through `node`, and skills are copied where
   symlinks are refused: [details](docs/agents/README.md#windows). Windows is covered by CI
   tests only: no agent has been checked live there, so it should work but is not verified.
-- What comes next: [docs/roadmap.md](docs/roadmap.md).
+- What each release brought: [docs/roadmap.md](docs/roadmap.md).
 
 ## Contributing
 
