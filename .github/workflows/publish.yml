@@ -1,7 +1,7 @@
 name: Publish
 
-# npm trusted publishing: npm trusts this file in this repo, so no npm token is stored anywhere.
-# Each run waits for approval in the `npm` environment before it can publish.
+# npm trusted publishing: npm trusts this file in this repo and the `npm` environment, so no npm
+# token is stored anywhere. It may only stage: a maintainer approves the version with 2FA on npm.
 on:
   push:
     tags: ["v*"]
@@ -36,4 +36,4 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-      - run: npm publish
+      - run: npm stage publish
