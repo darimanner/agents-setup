@@ -333,13 +333,15 @@ export function applyMergedFile(
     if (Object.keys(owned).length > 0) record.items[kj] = owned;
   }
 
+  // A global TOML file may gain the user's comments after agents-setup created it.
+  const tomlText = format === "TOML" && (!record.created || external);
   if (changed) {
-    if (record.created && Object.keys(doc).length === 0) {
+    if (record.created && Object.keys(doc).length === 0 && !tomlText) {
       if (stat) {
         ctx.remove(abs);
         ctx.removed(path);
       }
-    } else if (format === "YAML" || (format === "TOML" && !record.created)) {
+    } else if (format === "YAML" || tomlText) {
       const marker = ctx.marker ?? "managed by agents-setup";
       const text =
         format === "YAML"
@@ -349,10 +351,17 @@ export function applyMergedFile(
         ctx.error(`${path}: uses a layout agents-setup cannot edit in place; left untouched`);
         return prev;
       }
-      // The user's own config outside the repo is copied aside before every change.
-      if (external) backupOnce();
-      ctx.write(abs, text);
-      ctx.written(path);
+      if (record.created && text.trim() === "") {
+        if (stat) {
+          ctx.remove(abs);
+          ctx.removed(path);
+        }
+      } else {
+        // The user's own config outside the repo is copied aside before every change.
+        if (external) backupOnce();
+        ctx.write(abs, text);
+        ctx.written(path);
+      }
     } else {
       if (external) backupOnce();
       const text =

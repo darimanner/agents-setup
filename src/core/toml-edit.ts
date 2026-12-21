@@ -2,7 +2,8 @@ import { parse, stringify } from "smol-toml";
 import { stableStringify } from "./stable.js";
 import type { YamlEdit } from "./yaml-edit.js";
 
-const headerOf = (line: string) => /^\s*\[\[\s*([A-Za-z0-9_-]+)\s*\]\]\s*(#.*)?$/.exec(line)?.[1];
+const headerOf = (line: string) =>
+  /^\s*\[\[\s*(["']?)([A-Za-z0-9_-]+)\1\s*\]\]\s*(#.*)?$/.exec(line.replace(/\r$/, ""))?.[2];
 const isContent = (line: string) => line.trim() !== "" && !line.trim().startsWith("#");
 
 /**
@@ -17,10 +18,22 @@ export function editTomlItems(
   expected: Record<string, unknown>,
 ): string | undefined {
   const lines = text.split("\n");
+  // Each line keeps its own `\r`; added lines follow the file.
+  const eol = text.includes("\r\n") ? "\r" : "";
+  let original: Record<string, unknown>;
+  try {
+    original = parse(text);
+  } catch {
+    return undefined;
+  }
   for (const edit of edits) {
     const name = edit.key[0];
     if (edit.key.length !== 1 || name === undefined) return undefined;
     const starts = lines.flatMap((line, i) => (headerOf(line) === name ? [i] : []));
+    // A header the line scan misses or invents (a `[[hooks]]` line in a multi-line string)
+    // would shift every later index: refuse up front, so a file is never half-managed.
+    const items = original[name];
+    if (starts.length !== (Array.isArray(items) ? items.length : 0)) return undefined;
     let remove: number[] = [];
     let replace: [number, unknown][] = [];
     let append: unknown[] = [];
@@ -32,12 +45,13 @@ export function editTomlItems(
     } else {
       ({ remove, replace, append } = edit);
     }
-    const render = (value: unknown) => [
-      `# ${marker}`,
-      ...stringify({ [name]: [value] })
-        .trimEnd()
-        .split("\n"),
-    ];
+    const render = (value: unknown) =>
+      [
+        `# ${marker}`,
+        ...stringify({ [name]: [value] })
+          .trimEnd()
+          .split("\n"),
+      ].map((l) => l + eol);
     // From the bottom up, so the line numbers of earlier items hold.
     const changes: [number, unknown][] = [
       ...remove.map((i): [number, unknown] => [i, undefined]),
@@ -56,8 +70,8 @@ export function editTomlItems(
       lines.splice(from, end - from, ...(value === undefined ? [] : render(value)));
     }
     for (const value of append) {
-      while (lines.at(-1) === "") lines.pop();
-      lines.push(...(lines.length > 0 ? [""] : []), ...render(value), "");
+      while (lines.length > 0 && lines.at(-1)?.trim() === "") lines.pop();
+      lines.push(...(lines.length > 0 ? [eol] : []), ...render(value), "");
     }
   }
   const out = lines.join("\n");
