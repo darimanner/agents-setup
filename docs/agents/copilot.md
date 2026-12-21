@@ -41,7 +41,8 @@ the format that Copilot CLI, the GitHub Copilot app and VS Code share: `after-ed
 `postToolUse` on the edit tools (`create`, `edit`, `str_replace_editor`, `apply_patch`),
 `before-tool` becomes `preToolUse`, `session-start` becomes `sessionStart` and `stop`
 becomes `agentStop`. A hook command gets the camelCase payload on stdin (`toolName`,
-`toolArgs`). The matcher is a regular expression over Copilot's own tool names (`bash`,
+`toolArgs`), plus `tool_name` and `tool_input` with the same values, so a command written
+for the 1.3 events keeps working (`tool_name` is now Copilot's own name, `bash`, not `Bash`). The matcher is a regular expression over Copilot's own tool names (`bash`,
 `view`, ...); a `before-tool` match written with Claude names also gets the Copilot tools
 behind them, so `Read|Bash` becomes `Read|Bash|view|bash|powershell`. Copilot denies a tool
 call when a `preToolUse` hook fails with any exit code; the runner passes on only exit 2,

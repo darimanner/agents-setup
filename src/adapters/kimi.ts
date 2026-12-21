@@ -1,5 +1,5 @@
 import { approvalId } from "../core/fingerprint.js";
-import { expandForExceptions, ruleSet } from "../core/permissions.js";
+import { expandForExceptions, hasGlobChars, ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
 import { listMatchingFiles } from "../core/repo.js";
 import { claudeAgentFile, subagentOps } from "../core/subagents.js";
@@ -116,8 +116,16 @@ function plan(ctx: AdapterContext) {
   // started; local.toml is per checkout anyway.
   const secrets = ruleSet(ctx.contents);
   const reads = expandForExceptions(secrets, listMatchingFiles(ctx.root, secrets.deny));
-  for (const path of [...reads.globs, ...reads.files]) {
-    const pattern = `Read(${ctx.root}/${path})`;
+  const root = ctx.root.replaceAll("\\", "/");
+  // Kimi has no pattern anchored at the repo that is known to work, so none is written.
+  const guarded = !hasGlobChars(root);
+  if (!guarded) {
+    warnings.push(
+      `${NAME}: secret files are not protected: the repo path holds glob characters, which the deny patterns would read as a pattern`,
+    );
+  }
+  for (const path of guarded ? [...reads.globs, ...reads.files] : []) {
+    const pattern = `Read(${root}/${path})`;
     operations.push({
       kind: "merge-json-item",
       path: LOCAL,
@@ -126,7 +134,7 @@ function plan(ctx: AdapterContext) {
       value: { decision: "deny", pattern, reason: "agents-setup: secret file" },
     });
   }
-  for (const glob of reads.expanded) {
+  for (const glob of guarded ? reads.expanded : []) {
     warnings.push(
       `${NAME}: ${glob} is enforced per file because of an exception; run agents-setup sync after adding such a file`,
     );
@@ -141,7 +149,7 @@ function plan(ctx: AdapterContext) {
   return {
     agent: "kimi" as const,
     scopes: ctx.scopes,
-    readProtection: "partial" as const,
+    readProtection: guarded ? ("partial" as const) : ("none" as const),
     readProtectionFile: LOCAL,
     operations,
     approvals: usedApprovals(ctx.approvals, operations),

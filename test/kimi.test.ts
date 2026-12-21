@@ -142,6 +142,14 @@ describe("kimi adapter: secret files", () => {
     expect(plan.readProtectionFile).toBe(LOCAL);
   });
 
+  it("writes no secret rules when the repo path holds glob characters", () => {
+    const root = makeRepo({}, "[work]");
+    const plan = planWith(kimi, { "README.md": "x\n" }, root);
+    expect(plan.operations.filter((o) => o.path === LOCAL)).toEqual([]);
+    expect(plan.readProtection).toBe("none");
+    expect(plan.warnings).toContainEqual(expect.stringContaining("glob characters"));
+  });
+
   it("lists files one by one where an exception touches a glob", () => {
     const root = makeRepo({});
     const plan = planWith(

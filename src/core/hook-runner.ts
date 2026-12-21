@@ -72,11 +72,17 @@ try {
 
 // /bin/sh, or cmd.exe on Windows.
 const run = (command) =>
-  spawnSync(command, { shell: true, cwd: root, input, stdio: ["pipe", "inherit", "inherit"] })
-    .status ?? 1;
+  spawnSync(command, {
+    shell: true,
+    cwd: root,
+    input: hookInput,
+    stdio: ["pipe", "inherit", "inherit"],
+  }).status ?? 1;
+// The native call gives the name as stored on disk, so ID.PEM on a disk that ignores case
+// is matched as id.pem.
 const real = (p) => {
   try {
-    return realpathSync(p);
+    return realpathSync.native(p);
   } catch {
     return p;
   }
@@ -102,9 +108,20 @@ const args = (raw && typeof raw === "object" && raw) || {};
 const argPaths = Object.entries(args)
   .filter(([key, value]) => /path|file/i.test(key) && typeof value === "string")
   .map(([, value]) => value);
+// The edited file: a name that ends in path or file, so file_text (contents) is not taken.
+const editPath = Object.entries(args).find(
+  ([key, value]) => /(path|file)$/i.test(key) && typeof value === "string",
+);
 const tool =
   (data && data.tool_input) ||
-  (gravity || copilot ? { path: argPaths[0], patch: typeof raw === "string" ? raw : undefined } : {});
+  (gravity || copilot
+    ? { path: editPath && editPath[1], patch: typeof raw === "string" ? raw : undefined }
+    : {});
+// Hook commands written for 1.3's PascalCase Copilot events read tool_name and tool_input.
+const hookInput =
+  copilot && data && typeof data.toolName === "string"
+    ? JSON.stringify({ ...data, tool_name: data.toolName, tool_input: raw })
+    : input;
 const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
 
 // Cursor blocks a permission hook whose output is not a decision; other events ignore it.

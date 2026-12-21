@@ -4,7 +4,7 @@ import { AUTOSYNC_ID, autosyncEntry, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
-import { expandForExceptions, ruleSet } from "../core/permissions.js";
+import { expandForExceptions, hasGlobChars, ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
 import { listMatchingFiles } from "../core/repo.js";
 import { claudeAgentFile, claudeAgentPath, subagentOps } from "../core/subagents.js";
@@ -145,10 +145,16 @@ function plan(ctx: AdapterContext) {
   const posixRoot = ctx.root
     .replaceAll("\\", "/")
     .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
+  // One leading slash anchors at the session folder, not the repo root; `//` is absolute.
+  // Claude Code matches Windows paths as `/c/...`.
+  const anchor = hasGlobChars(posixRoot) ? "" : `/${posixRoot}`;
+  if (anchor === "") {
+    warnings.push(
+      "The repo path holds glob characters, so secret-file rules hold only for sessions started at the repo root",
+    );
+  }
   for (const path of [...reads.globs, ...reads.files]) {
-    // One leading slash anchors at the session folder, not the repo root; `//` is absolute.
-    // Claude Code matches Windows paths as `/c/...`.
-    const rule = `Read(/${posixRoot}/${path})`;
+    const rule = `Read(${anchor}/${path})`;
     operations.push({
       kind: "merge-json-item",
       path: SETTINGS,

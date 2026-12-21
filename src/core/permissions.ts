@@ -61,6 +61,9 @@ export function isDenied(path: string, rules: RuleSet): boolean {
   return matchesAny(rules.deny, path) && !matchesAny(rules.allow, path);
 }
 
+/** A repo path with these in it would be read as a pattern in an absolute deny glob. */
+export const hasGlobChars = (path: string) => /[*?[\]{}]/.test(path);
+
 /**
  * For agents where a deny always beats an allow (Claude Code): a deny glob that covers an
  * existing exception is replaced by the files it denies, listed one by one. `files` are the
