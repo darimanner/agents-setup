@@ -22,7 +22,7 @@ wrote, so it can update and remove them later.
 
 ## Running the CLI
 
-Run `npx -y agents-setup <command>` inside the repo; it needs Node.js 22 or later. If the
+Run `npx -y agents-setup <command>` inside the repo; it needs Node.js 24 or later. If the
 project's README or `AGENTS.md` names another way to run it, use that. When you run it,
 nothing is interactive, so pass every choice as a flag.
 
@@ -34,6 +34,9 @@ nothing is interactive, so pass every choice as a flag.
 | Hermes Agent | `hermes`                                        |
 | Grok Build   | `grok-build`                                    |
 | Copilot      | `copilot`                                       |
+| Antigravity  | `antigravity`                                   |
+| Grok TUI     | `grok`                                          |
+| Kimi Code    | `kimi`                                          |
 | another one  | no adapter yet, see "Agents without an adapter" |
 
 ## Set up the project
@@ -60,7 +63,8 @@ nothing is interactive, so pass every choice as a flag.
    them and says so. Explain that they would go into `~/.hermes/config.yaml`, marked with
    this project's path: the MCP servers become available in every Hermes session, while
    the hooks do nothing outside this repo. Run `install` again with `--allow-global` only
-   if the user agrees.
+   if the user agrees. Kimi Code is the same for hooks and auto-sync, which would go into
+   `~/.kimi-code/config.toml`.
 7. Tell the user that new MCP servers, hooks and plugins load in the next session. In
    Codex, the user also reviews new hooks once in `/hooks`.
 
