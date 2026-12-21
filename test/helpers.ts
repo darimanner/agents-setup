@@ -21,8 +21,12 @@ export const claudePath = (path: string) =>
     .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
 
 /** Creates a temp git repo with the given files and returns its real absolute path. */
-export function makeRepo(files: Record<string, string>): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-repo-")));
+export function makeRepo(files: Record<string, string>, folder?: string): string {
+  let root = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-repo-")));
+  if (folder !== undefined) {
+    root = join(root, folder);
+    mkdirSync(root);
+  }
   execFileSync("git", ["init", "-q"], { cwd: root });
   writeFiles(root, files);
   return root;

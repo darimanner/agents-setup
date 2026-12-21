@@ -180,6 +180,16 @@ describe("claude code secret files", () => {
     }
   });
 
+  it("falls back to the session folder when the repo path holds glob characters", () => {
+    const root = makeRepo({}, "[work]");
+    const plan = planWith(claudeCode, { "README.md": "x\n" }, root);
+    const rules = plan.operations
+      .filter(isDeny)
+      .map((op) => (op.kind === "merge-json-item" ? op.value : ""));
+    expect(rules).toContain("Read(/**/.env)");
+    expect(plan.warnings).toContainEqual(expect.stringContaining("glob characters"));
+  });
+
   it("lists files one by one where an exception touches a glob", () => {
     const { plan, rules, at } = denied({
       ".gitignore": ".env\n.env.prod\nsecrets/\n",

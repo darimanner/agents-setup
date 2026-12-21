@@ -35,6 +35,8 @@ Secret files: a `deny` rule per secret glob in `.kimi-code/local.toml`, as
 `Read(<repo>/**/.env)`. The paths are absolute, so the rules hold wherever Kimi was started;
 run `agents-setup sync` after moving the repo. A deny beats an allow in Kimi, so a glob that
 covers an exception such as `.env.example` is listed file by file, as for Claude Code.
+A repo path with glob characters (`*?[]{}`) gets no rules and a warning: the path would be
+read as a pattern.
 agents-setup edits `local.toml` only when it created the file.
 
 Trust: Kimi loads `.kimi-code/mcp.json` and the rules in `local.toml` only after you trust the

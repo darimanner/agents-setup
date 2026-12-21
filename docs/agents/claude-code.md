@@ -40,7 +40,9 @@ update in the next session.
 - Secret files are denied with `Read(//<repo>/<glob>)` rules in `permissions.deny`. The
   path is absolute: a single leading slash anchors at the folder Claude Code started in, so
   a session started in `web/` could read the root `.env` (checked with Claude Code 2.1.353).
-  Run `sync` after moving the repo. A deny always beats an
+  Run `sync` after moving the repo. A repo path with glob characters (`*?[]{}`) would turn
+  the path into a pattern, so there the rules fall back to `Read(/<glob>)` with a warning,
+  and hold only for sessions started at the repo root. A deny always beats an
   allow, so a glob that covers an exception, such as `**/.env.*` next to `.env.example`, is
   written as one rule per existing file; run `sync` after adding such a file (checked with
   Claude Code 2.1.334).

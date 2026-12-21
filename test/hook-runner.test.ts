@@ -331,6 +331,64 @@ describe.skipIf(windows)("hook runner", () => {
     expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("a.ts\n");
   });
 
+  it("finds the edited path of a Copilot create call whatever the argument order", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "after-edit",
+      layer: ".",
+      format: "copilot",
+      command: "echo {file} > out.txt",
+    };
+    const stdin = JSON.stringify({
+      cwd: root,
+      toolName: "create",
+      toolArgs: { file_text: "x", path: join(root, "a.ts") },
+    });
+    spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
+      cwd: root,
+      input: stdin,
+      encoding: "utf8",
+    });
+    expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("a.ts\n");
+  });
+
+  it("denies a secret path spelled in another case where the disk ignores case", () => {
+    const root = setup({ "id.pem": "k" }, hookRunnerPath("copilot"));
+    if (!existsSync(join(root, "ID.PEM"))) return;
+    const spec: HookSpec = {
+      event: "deny-read",
+      layer: ".",
+      format: "copilot",
+      deny: ["**/*.pem"],
+    };
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
+      cwd: root,
+      input: JSON.stringify({ cwd: root, toolName: "view", toolArgs: { path: "ID.PEM" } }),
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(2);
+  });
+
+  it("gives Copilot hook commands the snake_case fields the 1.3 events had", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "before-tool",
+      layer: ".",
+      format: "copilot",
+      command: "cat > in.json",
+    };
+    spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
+      cwd: root,
+      input: JSON.stringify({ cwd: root, toolName: "bash", toolArgs: { command: "ls" } }),
+      encoding: "utf8",
+    });
+    expect(JSON.parse(readFileSync(join(root, "in.json"), "utf8"))).toMatchObject({
+      toolName: "bash",
+      tool_name: "bash",
+      tool_input: { command: "ls" },
+    });
+  });
+
   it("lets only exit 2 of a Copilot before-tool hook deny, as in the other agents", () => {
     const root = setup({}, hookRunnerPath("copilot"));
     const status = (command: string) =>
