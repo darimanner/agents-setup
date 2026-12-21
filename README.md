@@ -62,6 +62,8 @@ A frontend developer installs only what applies to them:
 npx agents-setup install --agent claude-code --scope frontend
 ```
 
+![Terminal recording: install asks before connecting the MCP server and leaves it waiting, approve adds it, and git status stays clean](docs/demo/demo.gif)
+
 The backend hook is left out, the MCP server waits until they approve it, and none of the
 written files shows up in `git status`. A teammate runs the same command with their own
 agent and gets the same layers in its format:
