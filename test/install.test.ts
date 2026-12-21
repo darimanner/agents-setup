@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.js";
 import type { Io } from "../src/io.js";
-import { makeRepo, writeFiles } from "./helpers.js";
+import { claudePath, itPosix, makeRepo, writeFiles } from "./helpers.js";
 
 async function exec(cwd: string, argv: string[], answers?: string[]) {
   const out = { stdout: "", stderr: "" };
@@ -95,7 +95,7 @@ describe("install", () => {
     const result = await exec(root, ["install"], ["", "frontend", "y"]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(
-      "Agent (claude-code, codex, opencode, hermes, grok-build, copilot, antigravity) [claude-code]",
+      "Agent (claude-code, codex, opencode, hermes, grok-build, copilot, antigravity, grok, kimi) [claude-code]",
     );
     expect(result.stdout).toContain("Which parts do you work on? (frontend, all");
     expect(existsSync(join(root, ".claude/rules/agents-setup/frontend__react.md"))).toBe(true);
@@ -243,7 +243,9 @@ describe("secret files", () => {
     const install = await exec(root, ["install", "--agent", "claude-code"]);
     expect(install.stdout).toContain("waiting for approval:");
     expect(install.stdout).toContain("  secret files: hard\n");
-    expect(json(root, ".claude/settings.local.json").permissions.deny).toContain("Read(/**/.env)");
+    expect(json(root, ".claude/settings.local.json").permissions.deny).toContain(
+      `Read(/${claudePath(root)}/**/.env)`,
+    );
   });
 
   it("reports no protection when the settings file cannot be changed", async () => {
@@ -371,7 +373,7 @@ describe("uninstall", () => {
     await exec(root, ["install", "--agent", "claude-code", "--yes"]);
     const deny = json(root, ".claude/settings.local.json").permissions.deny;
     expect(deny[0]).toBe("Bash(rm *)");
-    expect(deny).toContain("Read(/**/.env)");
+    expect(deny).toContain(`Read(/${claudePath(root)}/**/.env)`);
     await exec(root, ["uninstall"]);
     expect(json(root, ".claude/settings.local.json")).toEqual(JSON.parse(mine));
   });
@@ -380,7 +382,7 @@ describe("uninstall", () => {
 describe("auto-sync", () => {
   const script = ".agents/.state/bin/autosync-claude-code.sh";
 
-  it("is on by default and registered as a session-start hook", async () => {
+  itPosix("is on by default and registered as a session-start hook", async () => {
     const root = makeRepo(REPO);
     expect((await exec(root, ["install", "--agent", "claude-code", "--yes"])).code).toBe(0);
     expect(existsSync(join(root, script))).toBe(true);
@@ -667,7 +669,7 @@ describe("copilot", () => {
   const SETTINGS = ".github/copilot/settings.local.json";
   const HOOKS = ".github/hooks/agents-setup.json";
 
-  it("writes .github files, keeps them out of git and removes them on uninstall", async () => {
+  itPosix("writes .github files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo({
       ...REPO,
       "frontend/.agents/skills/ui/SKILL.md": "---\nname: ui\ndescription: x\n---\n",
@@ -676,8 +678,8 @@ describe("copilot", () => {
     expect(install.code).toBe(0);
     expect(install.stdout).toContain("  secret files: partial\n");
     expect(json(root, HOOKS).version).toBe(1);
-    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
-    expect(json(root, HOOKS).hooks.SessionStart).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.sessionStart).toHaveLength(1);
     expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
     expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
     expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
@@ -711,8 +713,23 @@ describe("copilot", () => {
     execFileSync("git", ["add", SETTINGS, ".github/hooks/team.json"], { cwd: root });
     const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
     expect(install.stdout).toContain("  secret files: partial\n");
-    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
     expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
+  });
+
+  it("moves hooks from the old PascalCase events on sync", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "copilot", "--yes"]);
+    // Rewrite file and state into what agents-setup 1.3 left: PascalCase event keys.
+    const old = (s: string) =>
+      s.replaceAll("preToolUse", "PreToolUse").replaceAll("sessionStart", "SessionStart");
+    for (const path of [HOOKS, ".agents/.state/copilot.json"]) {
+      writeFileSync(join(root, path), old(readFileSync(join(root, path), "utf8")));
+    }
+    expect(Object.keys(json(root, HOOKS).hooks).sort()).toEqual(["PreToolUse", "SessionStart"]);
+    const sync = await exec(root, ["sync", "--agent", "copilot"]);
+    expect(sync.code).toBe(0);
+    expect(Object.keys(json(root, HOOKS).hooks).sort()).toEqual(["preToolUse", "sessionStart"]);
   });
 });
 

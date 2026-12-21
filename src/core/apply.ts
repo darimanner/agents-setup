@@ -1,5 +1,6 @@
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -105,6 +106,21 @@ function hashFile(abs: string): string {
   return sha256(readFileSync(abs));
 }
 
+/** Plans record link targets with `/`; Windows reads them back with `\`. */
+function linkTarget(abs: string): string {
+  const target = readlinkSync(abs);
+  return sep === "\\" ? target.replaceAll("\\", "/") : target;
+}
+
+/** sha256 over a folder's files and their contents, to tell a copy's edits from ours. */
+function hashTree(abs: string): string {
+  const files = readdirSync(abs, { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll(sep, "/"))
+    .filter((file) => lstatSync(join(abs, file)).isFile())
+    .sort();
+  return sha256(files.map((file) => `${file}\0${hashFile(join(abs, file))}\0`).join(""));
+}
+
 /** Filesystem writes, all skipped in a dry run. */
 class Writer {
   constructor(
@@ -127,11 +143,28 @@ class Writer {
     writeFileSync(abs, content);
   }
 
-  link(abs: string, target: string): void {
-    if (this.dryRun) return;
+  /** Links `abs` to `target`; returns true when it had to copy the folder instead. */
+  link(abs: string, target: string): boolean {
+    if (this.dryRun) return false;
     mkdirSync(dirname(abs), { recursive: true });
     rmSync(abs, { force: true });
-    symlinkSync(target, abs);
+    try {
+      symlinkSync(target, abs);
+      return false;
+    } catch (error) {
+      // Windows refuses symlinks without Developer Mode or admin rights.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EPERM" && code !== "EACCES") throw error;
+      cpSync(resolve(dirname(abs), target), abs, { recursive: true });
+      return true;
+    }
+  }
+
+  /** Removes a folder agents-setup copied in place of a link. */
+  removeCopy(abs: string): void {
+    if (this.dryRun) return;
+    rmSync(abs, { recursive: true, force: true });
+    this.remove(abs);
   }
 
   remove(abs: string): void {
@@ -146,7 +179,8 @@ class Writer {
 
   backup(path: string, abs: string): void {
     if (this.dryRun) return;
-    const target = join(this.backupDir, path);
+    // A file outside the repo has an absolute path: on Windows its drive's colon must go.
+    const target = join(this.backupDir, path.replace(/^([A-Za-z]):/, "$1"));
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(abs, target);
   }
@@ -192,6 +226,10 @@ export function applyPlan(
     ),
   };
 
+  const recordCopy = (path: string, hash: string) => {
+    state.copies = { ...state.copies, [path]: hash };
+  };
+
   const merges = new Map<string, { abs: string; approved: MergeOp[]; pending: MergeOp[] }>();
   const mergeGroup = (path: string, abs: string) => {
     let group = merges.get(path);
@@ -220,6 +258,8 @@ export function applyPlan(
       if (kept) state.files[path] = kept;
       const keptLink = previous?.symlinks[path];
       if (keptLink !== undefined) state.symlinks[path] = keptLink;
+      const keptCopy = previous?.copies?.[path];
+      if (keptCopy !== undefined) recordCopy(path, keptCopy);
       return;
     }
     if (op.kind === "write") applyWrite(op, abs);
@@ -270,9 +310,23 @@ export function applyPlan(
   function applySymlink(op: Extract<Operation, { kind: "symlink" }>, abs: string): void {
     const { path, target } = op;
     const prev = previous?.symlinks[path];
+    const prevCopy = previous?.copies?.[path];
     const stat = lstatOrUndefined(abs);
-    if (stat) {
-      const current = stat.isSymbolicLink() ? readlinkSync(abs) : undefined;
+    if (stat && prevCopy !== undefined && stat.isDirectory()) {
+      if (hashTree(abs) !== prevCopy) {
+        skip(path, "changed since last sync; kept");
+        state.symlinks[path] = prev ?? target;
+        recordCopy(path, prevCopy);
+        return;
+      }
+      if (prev === target && hashTree(resolve(dirname(abs), target)) === prevCopy) {
+        state.symlinks[path] = target;
+        recordCopy(path, prevCopy);
+        return;
+      }
+      writer.removeCopy(abs);
+    } else if (stat) {
+      const current = stat.isSymbolicLink() ? linkTarget(abs) : undefined;
       if (current === undefined || prev === undefined || current !== prev) {
         skip(path, NOT_OURS);
         return;
@@ -282,7 +336,7 @@ export function applyPlan(
         return;
       }
     }
-    writer.link(abs, target);
+    if (writer.link(abs, target)) recordCopy(path, hashTree(abs));
     report.written.push(path);
     state.symlinks[path] = target;
   }
@@ -348,7 +402,11 @@ export function applyPlan(
     if (!abs) continue;
     const stat = lstatOrUndefined(abs);
     if (!stat) continue;
-    if (stat.isSymbolicLink() && readlinkSync(abs) === target) {
+    const copy = previous?.copies?.[path];
+    if (copy !== undefined && stat.isDirectory() && hashTree(abs) === copy) {
+      writer.removeCopy(abs);
+      report.removed.push(path);
+    } else if (stat.isSymbolicLink() && linkTarget(abs) === target) {
       writer.remove(abs);
       report.removed.push(path);
     } else {

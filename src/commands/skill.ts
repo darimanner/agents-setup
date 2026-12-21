@@ -35,6 +35,8 @@ const SKILLS_DIR: Record<AgentId, () => string> = {
   copilot: () => join(homedir(), ".agents", "skills"),
   // Global discovery folder per agy's own docs (agy-customizations/SKILL.md).
   antigravity: () => join(homedir(), ".gemini", "config", "skills"),
+  grok: () => join(homedir(), ".agents", "skills"),
+  kimi: () => join(homedir(), ".agents", "skills"),
 };
 
 type Outcome = "installed" | "updated" | "up to date" | "conflict";

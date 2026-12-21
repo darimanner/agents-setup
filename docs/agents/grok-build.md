@@ -22,8 +22,8 @@ checked live: Cursor was not installed on the test machine.
 
 The adapter targets the desktop app (the Agents Window): the `.mdc` rules and the
 `beforeReadFile` hook apply there only. The `grok` TUI reads other files (`.grok/rules/`,
-`.grok/hooks/`) and is not covered; it gets its own adapter, `grok`, later (see the
-[roadmap](../roadmap.md)). The legacy `cursor-agent` is not supported.
+`.grok/hooks/`) and has its own adapter, [`grok`](grok.md). The legacy `cursor-agent` is
+not supported.
 
 ## What gets installed
 

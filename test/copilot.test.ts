@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { copilot } from "../src/adapters/copilot.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { itPosix, makeRepo, planWith } from "./helpers.js";
 
 const SETTINGS = ".github/copilot/settings.local.json";
 const HOOKS = ".github/hooks/agents-setup.json";
@@ -114,31 +114,31 @@ describe("copilot adapter", () => {
     expect(warnings).toEqual([expect.stringContaining('"db" from frontend is active')]);
   });
 
-  it("maps hooks to Copilot's Claude-style events in its own hook file", () => {
+  itPosix("maps hooks to Copilot's camelCase events in its own hook file", () => {
     const { operations, approvals } = planFor({
       ".agents/hooks.yaml":
         "hooks:\n  fmt: { event: after-edit, match: '**/*.py', command: 'ruff format {file}' }\n  guard: { event: before-tool, match: Bash, command: ./guard.sh }\n  hello: { event: session-start, command: echo hi }\n  bye: { event: stop, command: echo bye }\n",
     });
     const hooks = operations.filter((op) => op.kind === "merge-json-item");
     expect(hooks.map((op) => op.kind === "merge-json-item" && [op.path, op.key, op.id])).toEqual([
-      [HOOKS, ["hooks", "PostToolUse"], ".:fmt"],
-      [HOOKS, ["hooks", "PreToolUse"], ".:guard"],
-      [HOOKS, ["hooks", "SessionStart"], ".:hello"],
-      [HOOKS, ["hooks", "Stop"], ".:bye"],
+      [HOOKS, ["hooks", "postToolUse"], ".:fmt"],
+      [HOOKS, ["hooks", "preToolUse"], ".:guard"],
+      [HOOKS, ["hooks", "sessionStart"], ".:hello"],
+      [HOOKS, ["hooks", "agentStop"], ".:bye"],
     ]);
     const value = (i: number) => {
       const op = hooks[i];
       return op?.kind === "merge-json-item" ? op.value : undefined;
     };
-    // The Claude names match under Claude semantics, the runtime names under the native regex.
     expect(value(0)).toEqual({
       type: "command",
       bash: expect.stringContaining('"format":"copilot"'),
-      matcher: "Write|Edit|create|edit|apply_patch",
+      matcher: "create|edit|str_replace_editor|apply_patch",
       timeoutSec: 60,
     });
+    // A Claude tool name also matches the runtime tools behind it.
     expect(value(1)).toMatchObject({
-      matcher: "Bash",
+      matcher: "Bash|bash|powershell",
       bash: expect.stringContaining(RUNNER),
     });
     expect(value(2)).not.toHaveProperty("matcher");
@@ -148,6 +148,20 @@ describe("copilot adapter", () => {
       "hook:.:hello",
       "hook:.:bye",
     ]);
+  });
+
+  it("adds the runtime tools behind the Claude names a before-tool match uses", () => {
+    const matcher = (match: string) => {
+      const { operations } = planFor({
+        ".agents/hooks.yaml": `hooks:\n  g: { event: before-tool, match: '${match}', command: x }\n`,
+      });
+      const op = operations.find((o) => o.kind === "merge-json-item" && o.id === ".:g");
+      return op?.kind === "merge-json-item" ? (op.value as { matcher: string }).matcher : undefined;
+    };
+    expect(matcher("Read|Write")).toBe("Read|Write|view|create");
+    expect(matcher("Task")).toBe("Task|task");
+    expect(matcher("bash")).toBe("bash");
+    expect(matcher("my_mcp_tool")).toBe("my_mcp_tool");
   });
 
   it("enables its plugins in local settings", () => {
@@ -179,14 +193,14 @@ describe("copilot adapter", () => {
 });
 
 describe("copilot secret files and auto-sync", () => {
-  it("denies secret reads with a PreToolUse hook on Read, without approval", () => {
+  itPosix("denies secret reads with a preToolUse hook on view, without approval", () => {
     const { operations, readProtection, readProtectionFile } = planWith(copilot, {});
     const read = operations.filter(isRead);
     expect(read).toHaveLength(1);
-    expect(read[0]).toMatchObject({ path: HOOKS, key: ["hooks", "PreToolUse"] });
+    expect(read[0]).toMatchObject({ path: HOOKS, key: ["hooks", "preToolUse"] });
     expect(read[0] && "approval" in read[0]).toBe(false);
     const value = read[0]?.kind === "merge-json-item" ? read[0].value : undefined;
-    expect(value).toMatchObject({ type: "command", matcher: "Read", timeoutSec: 30 });
+    expect(value).toMatchObject({ type: "command", matcher: "view", timeoutSec: 30 });
     expect(JSON.stringify(value)).toContain('\\"format\\":\\"copilot\\"');
     expect(readProtection).toBe("partial");
     expect(readProtectionFile).toBe(HOOKS);
@@ -199,14 +213,14 @@ describe("copilot secret files and auto-sync", () => {
     expect(operations).toContainEqual(expect.objectContaining({ kind: "write", path: RUNNER }));
   });
 
-  it("checks for layer changes when a session starts", () => {
+  itPosix("checks for layer changes when a session starts", () => {
     const { operations } = planWith(copilot, {}, makeRepo({}), {
       autoSync: { cli: "/x/main.js" },
     });
     expect(operations).toContainEqual({
       kind: "merge-json-item",
       path: HOOKS,
-      key: ["hooks", "SessionStart"],
+      key: ["hooks", "sessionStart"],
       id: "agents-setup:auto-sync",
       value: {
         type: "command",

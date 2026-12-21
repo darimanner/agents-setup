@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { antigravity } from "../src/adapters/antigravity.js";
 import { run } from "../src/cli.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { itPosix, makeRepo, planWith } from "./helpers.js";
 
 const RULES = ".agents/.state/antigravity/rules";
 const MCP = ".agents/mcp_config.json";
@@ -144,7 +144,7 @@ const HOOK_YAML = (event: string, extra = "") =>
   `hooks:\n  guard:\n    event: ${event}\n${extra}    command: ./check.sh\n`;
 
 describe("antigravity adapter: hooks", () => {
-  it("maps before-tool to PreToolUse with its matcher, or all tools", () => {
+  itPosix("maps before-tool to PreToolUse with its matcher, or all tools", () => {
     const { operations } = planWith(antigravity, {
       ".agents/hooks.yaml": HOOK_YAML("before-tool", "    match: run_command\n"),
       "web/.agents/hooks.yaml": HOOK_YAML("before-tool"),
@@ -186,7 +186,7 @@ describe("antigravity adapter: hooks", () => {
     expect(value[name]?.[0]).not.toHaveProperty("hooks");
   });
 
-  it("denies secret files with the Antigravity format and says the level is partial", () => {
+  itPosix("denies secret files with the Antigravity format and says the level is partial", () => {
     const plan = planWith(antigravity, {
       ".agents/permissions.yaml": "read:\n  deny: ['vault/**']\n",
     });
@@ -204,7 +204,7 @@ describe("antigravity adapter: hooks", () => {
     expect(plan.readProtectionFile).toBe(HOOKS);
   });
 
-  it("registers auto-sync at session start only when it is on", () => {
+  itPosix("registers auto-sync at session start only when it is on", () => {
     const on = planWith(antigravity, { "AGENTS.md": "# Root\n" }, undefined, {
       autoSync: { cli: "/x/main.js" },
     });

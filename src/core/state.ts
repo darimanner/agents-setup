@@ -31,6 +31,8 @@ export interface AgentState {
   files: Record<string, { hash: string; shared?: true }>;
   /** Created symlinks -> their target. */
   symlinks: Record<string, string>;
+  /** Links made as copies where symlinks are refused (Windows) -> hash of the copy. */
+  copies?: Record<string, string>;
   merged: Record<string, MergedFile>;
   /** Approval item id -> approved fingerprint. */
   approved: Record<string, string>;
@@ -98,7 +100,7 @@ export function migrateLegacyState(root: string): string | undefined {
     const from = join(root, ".agents", ".state", `${old}.json`);
     if (!existsSync(from)) continue;
     const to = statePath(root, agent);
-    const shown = (path: string) => relative(root, path);
+    const shown = (path: string) => relative(root, path).replaceAll("\\", "/");
     if (existsSync(to)) {
       // 1.1.0 is the last release that knew the old ids, so only it can uninstall them.
       return `${shown(from)} and ${shown(to)} both exist, so neither was changed. Remove one install with the CLI that made it: agents-setup uninstall --agent ${agent}, or npx agents-setup@1.1.0 uninstall --agent ${old}`;

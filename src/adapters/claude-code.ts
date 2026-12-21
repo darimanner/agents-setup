@@ -4,9 +4,9 @@ import { AUTOSYNC_ID, autosyncEntry, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
-import { expandForExceptions, ruleSet } from "../core/permissions.js";
+import { expandForExceptions, hasGlobChars, ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
-import { isLinkedWorktree, listMatchingFiles } from "../core/repo.js";
+import { listMatchingFiles } from "../core/repo.js";
 import { claudeAgentFile, claudeAgentPath, subagentOps } from "../core/subagents.js";
 import type { HookEvent, McpServer, Rule } from "../core/types.js";
 import { marketplacePluginOps } from "./marketplace.js";
@@ -69,11 +69,6 @@ function plan(ctx: AdapterContext) {
       }
     }
   }
-  if (isLinkedWorktree(ctx.root)) {
-    warnings.push(
-      "This is a linked git worktree: Claude Code may read .claude/settings.local.json from the main checkout, so hooks, enabled MCP servers and plugins can be inactive here",
-    );
-  }
 
   for (const content of ctx.contents) {
     for (const rule of content.rules) {
@@ -125,7 +120,7 @@ function plan(ctx: AdapterContext) {
         path: SETTINGS,
         key: ["hooks", EVENTS[hook.event]],
         id: `${hook.layer}:${hook.name}`,
-        value: hookEntry("claude-code", "$CLAUDE_PROJECT_DIR", EDIT_TOOLS, hook),
+        value: hookEntry("claude-code", "$CLAUDE_PROJECT_DIR", EDIT_TOOLS, hook, ctx.root),
         approval: approvalId("hook", hook.layer, hook.name),
       });
     }
@@ -147,9 +142,19 @@ function plan(ctx: AdapterContext) {
   // A deny always beats an allow here, so globs that cover an exception become file lists.
   const rules = ruleSet(ctx.contents);
   const reads = expandForExceptions(rules, listMatchingFiles(ctx.root, rules.deny));
+  const posixRoot = ctx.root
+    .replaceAll("\\", "/")
+    .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
+  // One leading slash anchors at the session folder, not the repo root; `//` is absolute.
+  // Claude Code matches Windows paths as `/c/...`.
+  const anchor = hasGlobChars(posixRoot) ? "" : `/${posixRoot}`;
+  if (anchor === "") {
+    warnings.push(
+      "The repo path holds glob characters, so secret-file rules hold only for sessions started at the repo root",
+    );
+  }
   for (const path of [...reads.globs, ...reads.files]) {
-    // A leading slash anchors to the project root, wherever Claude Code was started.
-    const rule = `Read(/${path})`;
+    const rule = `Read(${anchor}/${path})`;
     operations.push({
       kind: "merge-json-item",
       path: SETTINGS,
@@ -170,7 +175,7 @@ function plan(ctx: AdapterContext) {
       path: SETTINGS,
       key: ["hooks", "SessionStart"],
       id: AUTOSYNC_ID,
-      value: autosyncEntry("claude-code", "$CLAUDE_PROJECT_DIR"),
+      value: autosyncEntry("claude-code", "$CLAUDE_PROJECT_DIR", ctx.root),
     });
   }
   if (ctx.contents.some((c) => c.hooks.length > 0)) {

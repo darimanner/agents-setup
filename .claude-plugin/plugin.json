@@ -1,6 +1,6 @@
 {
   "name": "agents-setup",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "One agent-neutral config for every coding agent: rules, skills, MCP servers, hooks and plugins, scoped per folder",
   "author": {
     "name": "Kostiantyn Durlov"

@@ -11,7 +11,7 @@ import {
   opencodeHookFile,
 } from "../src/core/opencode-plugin.js";
 import type { Hook } from "../src/core/types.js";
-import { makeRepo } from "./helpers.js";
+import { makeRepo, windows } from "./helpers.js";
 
 type Handler = (...args: unknown[]) => Promise<void>;
 type V1Hooks = Record<"tool.execute.before" | "tool.execute.after" | "event", Handler>;
@@ -84,7 +84,8 @@ function v2Context(
 
 const settle = () => new Promise((r) => setTimeout(r, 300));
 
-describe("OpenCode plugin", () => {
+// The hooks these tests run are sh commands.
+describe.skipIf(windows)("OpenCode plugin", () => {
   it("has a v1 entry and a v2 entry under one default export", async () => {
     const { mod } = await load([]);
     expect(mod.id).toBe("agents-setup");

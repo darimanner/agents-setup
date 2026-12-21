@@ -70,7 +70,7 @@ function serverConfig(server: McpServer): Record<string, unknown> | string {
 }
 
 /** All rules in one text: Codex has no rules folder, but reads `developer_instructions`. */
-function instructions(rules: Rule[]): string {
+export function instructions(rules: Rule[]): string {
   const parts = rules.map((rule) => {
     const paths = rootPaths(rule);
     const scope = paths ? ` (for files matching ${paths.join(", ")})` : "";
@@ -253,7 +253,7 @@ function plan(ctx: AdapterContext) {
         key: ["hooks", EVENTS[hook.event]],
         id: `${hook.layer}:${hook.name}`,
         // Codex runs hooks in the session folder and has no project-dir variable.
-        value: hookEntry("codex", ".", EDIT_TOOLS, hook),
+        value: hookEntry("codex", ".", EDIT_TOOLS, hook, ctx.root),
         approval: approvalId("hook", hook.layer, hook.name),
       });
     }
@@ -277,7 +277,7 @@ function plan(ctx: AdapterContext) {
       path: CONFIG,
       key: ["hooks", "SessionStart"],
       id: AUTOSYNC_ID,
-      value: autosyncEntry("codex", "."),
+      value: autosyncEntry("codex", ".", ctx.root),
     });
   }
   if (hooks > 0) {

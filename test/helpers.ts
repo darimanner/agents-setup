@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect } from "vitest";
+import { expect, it } from "vitest";
 import type { Adapter, AdapterContext } from "../src/adapters/types.js";
 import { approvalItems } from "../src/core/fingerprint.js";
 import { discoverLayers } from "../src/core/layers.js";
@@ -10,9 +10,23 @@ import { loadLayers } from "../src/core/load.js";
 import type { Plan } from "../src/core/plan.js";
 import { listRepoFiles } from "../src/core/repo.js";
 
+export const windows = process.platform === "win32";
+/** For tests of the POSIX hook forms; test/windows.test.ts covers the Windows ones. */
+export const itPosix = it.skipIf(windows);
+
+/** A path as Claude Code matches it: `C:\x` is `/c/x`. */
+export const claudePath = (path: string) =>
+  path
+    .replaceAll("\\", "/")
+    .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
+
 /** Creates a temp git repo with the given files and returns its real absolute path. */
-export function makeRepo(files: Record<string, string>): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-repo-")));
+export function makeRepo(files: Record<string, string>, folder?: string): string {
+  let root = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-repo-")));
+  if (folder !== undefined) {
+    root = join(root, folder);
+    mkdirSync(root);
+  }
   execFileSync("git", ["init", "-q"], { cwd: root });
   writeFiles(root, files);
   return root;

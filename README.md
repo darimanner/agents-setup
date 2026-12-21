@@ -24,7 +24,7 @@ parts of the codebase they belong to.
 
 > [!NOTE]
 > Version 1. Claude Code, Codex, OpenCode, Hermes Agent, Grok Build (formerly Cursor),
-> GitHub Copilot and Antigravity work today, with the CLI or in agent mode. See
+> GitHub Copilot, Antigravity, grok and Kimi Code work today, with the CLI or in agent mode. See
 > [Status](#status).
 
 ## Why
@@ -116,7 +116,7 @@ milliseconds and needs neither Node nor the network, and runs `sync` only then. 
 off with `install --no-auto-sync`.
 
 > [!TIP]
-> npm has 1.1.0. Versions 1.2 and 1.3 are git tags only: to try 1.3, clone the `v1.3.0` tag, run
+> npm has 1.1.0. Versions 1.2 to 1.4 are git tags only: to try 1.4, clone the `v1.4.0` tag, run
 > `npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
 > next npm release is 2.0.0.
 
@@ -194,14 +194,19 @@ source. agents-setup makes different choices:
 | [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓         | ✓            | ✓            | by hand | ✓            | partial      |
 | [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
 | [Antigravity](docs/agents/antigravity.md) | ✓             | native | native    | ✓            | ✓            | none    | ✓            | partial      |
+| [grok](docs/agents/grok.md)               | ✓             | ✓      | ✓         | ✓            | ✓            | none    | ✓            | partial      |
+| [Kimi Code](docs/agents/kimi.md)          | ✓             | native | native    | ✓            | none         | none    | none         | partial      |
 
-- **native**: the agent reads `.agents/skills/` itself, nothing is written.
+- **native**: the agent reads `.agents/skills/` (or `.agents/agents/`) itself, nothing is
+  written.
 - **with consent**: Hermes keeps these only in its global config, so they are written there
   only if you allow it.
 - **Secret files**: how firmly the agent keeps `.env` files and keys away; see
   [docs/security.md](docs/security.md#secret-files).
-- Kimi and the `grok` CLI are planned for 1.4. Any other agent can follow the skill by
-  hand in [agent mode](docs/agent-mode.md#agents-without-an-adapter).
+- grok is the terminal agent of Grok Build; the Grok Build row covers its editor.
+- Kimi Code runs hooks only from its global config, so it gets no hooks or auto-sync.
+- Any other agent can follow the skill by hand in
+  [agent mode](docs/agent-mode.md#agents-without-an-adapter).
 
 Per-agent details: [docs/agents/](docs/agents/README.md).
 
@@ -211,8 +216,9 @@ Per-agent details: [docs/agents/](docs/agents/README.md).
   read comes with a new [format version](docs/formats.md).
 - Works today: `init`, `add`, `install`, `sync`, `approve`, `uninstall`, `status`,
   `validate`, `skill install`, `template create` and `template update`, for Claude Code, Codex, OpenCode,
-  Hermes Agent, Grok Build, GitHub Copilot and Antigravity.
-- macOS and Linux. Windows is not supported yet.
+  Hermes Agent, Grok Build, GitHub Copilot, Antigravity, grok and Kimi Code.
+- macOS, Linux and Windows. On Windows hooks run through `node`, and skills are copied where
+  symlinks are refused: [details](docs/agents/README.md#windows).
 - What comes next: [docs/roadmap.md](docs/roadmap.md).
 
 ## Contributing

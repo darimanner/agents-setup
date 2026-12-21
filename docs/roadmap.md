@@ -44,24 +44,27 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **1.3**: `template update` pulls a newer version of an applied template into a project
   and keeps your edits; a Claude Code plugin ships the `agents-setup` skill; an adapter for
   Antigravity (App, IDE and CLI); `validate` and `sync` report path clashes per agent.
+- **1.4**: adapters for the `grok` terminal agent and Kimi Code CLI; Windows support (hooks
+  and auto-sync run as `node` scripts, skills are copied where symlinks are refused, CI runs
+  on Windows); Claude Code in a linked worktree; Copilot hooks on the camelCase events of
+  the Copilot harness. Checked live: OpenCode 2.5 stop hooks in the TUI and in forked
+  sessions, Grok Build and Copilot in VS Code reading `.claude/agents/`, the Antigravity
+  IDE applying a `model_decision` rule with `paths`.
 
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
 
-### 1.4
+### 1.5
 
-- Adapters for Kimi and the `grok` CLI of Grok Build (formerly Cursor), which reads other
-  files than the editor.
-- Windows support (a PowerShell staleness check and Windows CI).
-- Claude Code linked worktrees, whose local settings live in the main checkout.
-- Live checks still open:
-  - OpenCode: stop hooks in the interactive TUI (`opencode run` exits with the turn and
-    never runs them), and whether a forked session with a `parentID` skips its hooks.
-  - Grok Build, OpenCode 1, and Copilot in VS Code reading `.claude/agents/`.
-  - Antigravity: rules with `paths` now go out as `model_decision` (checked in `agy`
-    1.6.0). Check them in the IDE, and move back to `trigger: glob` once a release applies it.
+- Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
+  write them there with consent, as for Hermes.
+- Windows: no agent has been checked live there yet, and a repo path with `$`, a backtick
+  or `%` breaks the `node` hook command in some shells.
+- Kimi: the same skill in two nested layers is relinked on every `sync`.
+- OpenCode 1 reading `.claude/agents/`.
+- Antigravity rules back to `trigger: glob` once a release applies it.
 
 ### 2.0
 

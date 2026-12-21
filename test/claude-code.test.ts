@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { claudeCode } from "../src/adapters/claude-code.js";
 import { hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
-import { planWith } from "./helpers.js";
+import { claudePath, itPosix, makeRepo, planWith } from "./helpers.js";
 
 const isDeny = (op: Operation) => op.kind === "merge-json-item" && op.key[0] === "permissions";
 
@@ -94,7 +94,7 @@ describe("claude code adapter", () => {
     expect(approvals.map((a) => a.id)).toEqual(["mcp:.:docs"]);
   });
 
-  it("maps hook events and installs the runner", () => {
+  itPosix("maps hook events and installs the runner", () => {
     const { operations } = planFor({
       "backend/.agents/hooks.yaml":
         'hooks:\n  fmt:\n    event: after-edit\n    match: "**/*.py"\n    command: ruff format {file}\n  guard:\n    event: before-tool\n    match: Bash\n    command: ./guard.sh\n',
@@ -156,16 +156,21 @@ describe("claude code adapter", () => {
 
 describe("claude code secret files", () => {
   const denied = (files: Record<string, string>) => {
-    const plan = planWith(claudeCode, files);
+    const root = makeRepo({});
+    const plan = planWith(claudeCode, files, root);
     const ops = plan.operations.filter(isDeny);
-    return { plan, ops, rules: ops.map((op) => (op.kind === "merge-json-item" ? op.value : "")) };
+    const rules = ops.map((op) => (op.kind === "merge-json-item" ? op.value : ""));
+    return { plan, ops, rules, at: (path: string) => `Read(/${claudePath(root)}/${path})` };
   };
 
-  it("denies the built-in globs from the repo root, without approval", () => {
-    const { ops, rules } = denied({ "README.md": "x\n" });
-    expect(rules).toContain("Read(/**/.env)");
-    expect(rules).toContain("Read(/**/.env.*)");
-    expect(rules).toContain("Read(/**/id_ed25519*)");
+  // A single leading slash anchors at the session folder, so a session started in a
+  // subfolder would miss the root's secrets: `//` makes the path absolute.
+  it("denies the built-in globs at the absolute repo root, without approval", () => {
+    const { ops, rules, at } = denied({ "README.md": "x\n" });
+    expect(rules).toContain(at("**/.env"));
+    expect(rules).toContain(at("**/.env.*"));
+    expect(rules).toContain(at("**/id_ed25519*"));
+    expect(String(rules[0])).toMatch(/^Read\(\/\/[^/]/);
     for (const op of ops) {
       expect(op).toMatchObject({
         path: ".claude/settings.local.json",
@@ -175,18 +180,28 @@ describe("claude code secret files", () => {
     }
   });
 
+  it("falls back to the session folder when the repo path holds glob characters", () => {
+    const root = makeRepo({}, "[work]");
+    const plan = planWith(claudeCode, { "README.md": "x\n" }, root);
+    const rules = plan.operations
+      .filter(isDeny)
+      .map((op) => (op.kind === "merge-json-item" ? op.value : ""));
+    expect(rules).toContain("Read(/**/.env)");
+    expect(plan.warnings).toContainEqual(expect.stringContaining("glob characters"));
+  });
+
   it("lists files one by one where an exception touches a glob", () => {
-    const { plan, rules } = denied({
+    const { plan, rules, at } = denied({
       ".gitignore": ".env\n.env.prod\nsecrets/\n",
       ".env": "A=1\n",
       ".env.example": "A=\n",
       ".env.prod": "A=2\n",
       "secrets/.env.staging": "A=3\n",
     });
-    expect(rules).toContain("Read(/**/.env)");
-    expect(rules).not.toContain("Read(/**/.env.*)");
-    expect(rules).toContain("Read(/.env.prod)");
-    expect(rules).toContain("Read(/secrets/.env.staging)");
+    expect(rules).toContain(at("**/.env"));
+    expect(rules).not.toContain(at("**/.env.*"));
+    expect(rules).toContain(at(".env.prod"));
+    expect(rules).toContain(at("secrets/.env.staging"));
     expect(rules.some((r) => String(r).includes("example"))).toBe(false);
     expect(plan.warnings).toContain(
       "Claude Code: **/.env.* is enforced per file because of an exception; run agents-setup sync after adding such a file",

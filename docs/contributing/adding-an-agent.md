@@ -36,7 +36,7 @@ explicit consent and an issue to agree on the approach first.
   kind (Hermes) holds them back.
 - Hooks run through the shared runner. Check how the agent reads a hook's exit code and
   output, and set `format` in the hook spec when it differs: Grok Build blocks a permission
-  hook that prints no decision, and Copilot denies a tool call on any failed `PreToolUse`
+  hook that prints no decision, and Copilot denies a tool call on any failed `preToolUse`
   hook. A missing runner or `node` must let the action through.
 - Prefer a file of agents-setup's own (Copilot's `.github/hooks/agents-setup.json`) over
   merging into a shared map that is strict or that may override other sources.
