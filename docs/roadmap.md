@@ -54,6 +54,8 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   file agents-setup did not create is edited as text, in its own `[[hooks]]` tables only.
   Windows hook commands hold for a repo path with `$`, a backtick or `%`. A Kimi skill that
   two nested layers share is linked once. Back on npm, after 1.1.0.
+- **1.5.1**: npm releases come from CI through trusted publishing, staged until a maintainer approves
+  them with 2FA. The README says Windows is not checked live.
 
 ## Toward 2.0
 
