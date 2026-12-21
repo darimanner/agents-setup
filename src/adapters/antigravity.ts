@@ -65,7 +65,7 @@ function rulePath(rule: Rule): string {
 /** The rule as Antigravity reads it. */
 function ruleContent(rule: Rule): string {
   const paths = rootPaths(rule) ?? [];
-  // Antigravity 1.6.0 never applies `trigger: glob` (CLI and IDE), so the model decides from
+  // Antigravity 1.6.1 never applies `trigger: glob` (CLI and IDE), so the model decides from
   // the paths. Switch back once a glob rule shows up in a live session.
   const description = [
     rule.description,
