@@ -44,31 +44,27 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **1.3**: `template update` pulls a newer version of an applied template into a project
   and keeps your edits; a Claude Code plugin ships the `agents-setup` skill; an adapter for
   Antigravity (App, IDE and CLI); `validate` and `sync` report path clashes per agent.
+- **1.4**: adapters for the `grok` terminal agent and Kimi Code CLI; Windows support (hooks
+  and auto-sync run as `node` scripts, skills are copied where symlinks are refused, CI runs
+  on Windows); Claude Code in a linked worktree; Copilot hooks on the camelCase events of
+  the Copilot harness. Checked live: OpenCode 2.5 stop hooks in the TUI and in forked
+  sessions, Grok Build and Copilot in VS Code reading `.claude/agents/`, the Antigravity
+  IDE applying a `model_decision` rule with `paths`.
 
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
 
-### 1.4
+### 1.5
 
-- Done in `dev`: the `grok` adapter for the Grok Build terminal agent, checked live, and the
-  `kimi` adapter for Kimi Code CLI.
 - Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
   write them there with consent, as for Hermes.
-- Done in `dev`: Windows support. Hooks and auto-sync run as `node` scripts, which work in
-  every shell the agents use there; skills are copied where symlinks are refused; CI runs
-  on Windows. Not checked live with any agent on Windows yet.
-- Done in `dev`: Claude Code in a linked worktree reads the worktree's own local settings
-  too (checked live), so the warning is gone; secret-file rules are now absolute, so a
-  session started in a subfolder no longer misses the root's secrets.
-- Done in `dev`: Copilot hooks use the camelCase events of the Copilot harness, which VS
-  Code no longer flags as the deprecated Local format; `sync` moves the old ones.
-- Checked live: OpenCode 2.5 runs stop hooks in the TUI, and a forked session (a `fork`
-  field, no `parentID`) runs its hooks; Grok Build and Copilot in VS Code read
-  `.claude/agents/`; the Antigravity IDE applies a `model_decision` rule with `paths`.
-- Still open: OpenCode 1 reading `.claude/agents/`, and Antigravity rules back to
-  `trigger: glob` once a release applies it.
+- Windows: no agent has been checked live there yet, and a repo path with `$`, a backtick
+  or `%` breaks the `node` hook command in some shells.
+- Kimi: the same skill in two nested layers is relinked on every `sync`.
+- OpenCode 1 reading `.claude/agents/`.
+- Antigravity rules back to `trigger: glob` once a release applies it.
 
 ### 2.0
 
