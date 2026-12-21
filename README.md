@@ -115,11 +115,6 @@ At session start a script asks git whether any `AGENTS.md` or `.agents/` file ch
 which takes milliseconds and needs neither Node nor the network, and runs `sync` only then.
 Turn it off with `install --no-auto-sync`.
 
-> [!TIP]
-> npm has 1.1.0. Versions 1.2 to 1.4 are git tags only: to try 1.4, clone the `v1.4.0` tag, run
-> `npm ci && npm run build` and use `node dist/main.js` in place of `npx agents-setup`. The
-> next npm release is 2.0.0.
-
 Or with your agent, in plain words, once it has the skill
 (`npx agents-setup skill install --agent claude-code`):
 
