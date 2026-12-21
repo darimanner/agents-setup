@@ -30,7 +30,9 @@ rule file is accepted and ignored.
 Why not `trigger: glob`: Antigravity documents it, but in `agy` 1.5.31 and 1.6.0 and in the
 IDE a glob rule never applied, whether the agent read, edited or `@`-mentioned a matching
 file, with the file open in the editor, and with the `globs` value quoted, bare, relative,
-as a list or under `glob:`. It was not even listed among the rules the agent had.
+as a list or under `glob:`. It was not even listed among the rules the agent had. `agy`
+1.6.1 is the same: on 2026-12-21 a glob rule for `config/**/*.yaml` did not apply when the
+agent read `config/app.yaml`, while an `always_on` rule next to it did.
 
 MCP servers: stdio servers get `command`, `args` and `env`; an `env` entry that is only
 `${NAME}` is left out, because the server inherits the agent's environment. Remote servers
