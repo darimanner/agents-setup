@@ -27,7 +27,8 @@ agents-setup never creates `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`,
   Windows every hook and auto-sync command is `node "<repo>/.agents/.state/bin/<script>.mjs"`
   with its settings in base64url. It needs `node` on `PATH`. The path is absolute: after
   moving a repo, run `agents-setup sync`. Until then the hooks fail, and Copilot blocks
-  tool calls.
+  tool calls. A repo path with `$`, a backtick or `%`, which some shells expand even in
+  double quotes, is passed in base64url too, to a short `node -e` loader.
 - The commands in `hooks.yaml` run in cmd.exe on Windows and in `/bin/sh` elsewhere. For a
   team on both, keep them simple or point them at a script.
 - Copilot gets its commands in the `powershell` field.
