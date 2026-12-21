@@ -1,15 +1,16 @@
 # Grok Build (formerly Cursor)
 
-Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`; the old id
-`cursor` still works on the command line and in `plugins.yaml`, and the CLI says
-`cursor is now grok-build` on stderr. An install made under `cursor` moves to the new id,
+Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`. The old id
+`cursor` is gone since 2.0: `--agent cursor` fails and names the new id, and a `cursor:` key
+in `plugins.yaml` gets a warning. An install made under `cursor` still moves to the new id,
 approvals kept, on the next `install`, `sync`, `approve` or `uninstall` (auto-sync runs one
-at the next session); `status` only reads, so it shows the install after that. The files stay
-where the editor reads them, under `.cursor/`.
+at the next session, since `sync --quiet` still takes the old id from 1.1 scripts);
+`status` only reads, so it shows the install after that. The files stay where the editor
+reads them, under `.cursor/`.
 
-Coming from 1.1.0: update agents-setup to 1.2 or later before you run `uninstall` for
-`cursor`. The 1.1.0 `uninstall` removes subagent files that Claude Code and Copilot still
-share; 1.2 and later keep them while another agent uses them.
+Coming from 1.1.0: update agents-setup before you uninstall, and use `grok-build`. The 1.1.0
+`uninstall` removes subagent files that Claude Code and Copilot still share; later releases
+keep them while another agent uses them.
 
 Verified on December 7, 2026 against the official docs, which now live at
 [docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok
