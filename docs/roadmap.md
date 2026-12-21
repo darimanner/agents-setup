@@ -62,7 +62,6 @@ adapter, it can use agent mode.
 
 ### 1.6
 
-- Windows: no agent has been checked live there yet.
 - Antigravity rules back to `trigger: glob` once a release applies it.
 
 ### 2.0
