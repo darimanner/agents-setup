@@ -6,16 +6,16 @@ This adapter covers Kimi Code CLI (`~/.kimi-code/`), not the older Python Kimi C
 
 ## What gets installed
 
-| Layer content | Where it goes                                                       | Per folder                               |
-| ------------- | ------------------------------------------------------------------- | ---------------------------------------- |
-| `AGENTS.md`   | nothing to do: read natively                                        | yes, nested files apply to their folder  |
-| rules         | all in one generated `.kimi-code/AGENTS.md`                         | yes, through the paths in each heading   |
-| skills        | nothing for the root layer: Kimi reads `.agents/skills/` itself     | links in `.kimi-code/skills/` otherwise  |
-| subagents     | nothing for the root layer: Kimi reads `.agents/agents/` itself     | copies in `.kimi-code/agents/` otherwise |
-| MCP servers   | `mcpServers` in `.kimi-code/mcp.json`                               | no, active for the whole project         |
-| hooks         | skipped with a warning: Kimi runs hooks only from its global config |                                          |
-| plugins       | skipped with a warning: Kimi plugins are not supported yet          |                                          |
-| auto-sync     | skipped with a warning, for the same reason as hooks                |                                          |
+| Layer content | Where it goes                                                      | Per folder                               |
+| ------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| `AGENTS.md`   | nothing to do: read natively                                       | yes, nested files apply to their folder  |
+| rules         | all in one generated `.kimi-code/AGENTS.md`                        | yes, through the paths in each heading   |
+| skills        | nothing for the root layer: Kimi reads `.agents/skills/` itself    | links in `.kimi-code/skills/` otherwise  |
+| subagents     | nothing for the root layer: Kimi reads `.agents/agents/` itself    | copies in `.kimi-code/agents/` otherwise |
+| MCP servers   | `mcpServers` in `.kimi-code/mcp.json`                              | no, active for the whole project         |
+| hooks         | `[[hooks]]` in the global `~/.kimi-code/config.toml`, with consent | yes, the runner filters by layer         |
+| plugins       | skipped with a warning: Kimi plugins are not supported yet         |                                          |
+| auto-sync     | a `SessionStart` hook there, with consent                          |                                          |
 
 Rules: Kimi Code has no rules folder in a project, but reads `.kimi-code/AGENTS.md` next to
 `AGENTS.md` in every folder from the repo root down to the session folder. agents-setup writes
@@ -39,12 +39,26 @@ A repo path with glob characters (`*?[]{}`) gets no rules and a warning: the pat
 read as a pattern.
 agents-setup edits `local.toml` only when it created the file.
 
+Hooks and auto-sync: Kimi Code runs hooks only from its global `config.toml`
+(`$KIMI_CODE_HOME/config.toml` when set), so agents-setup writes them there only when you
+allow global writes for the project (`--allow-global`, or yes when `install` asks), as for
+Hermes. Each is a `[[hooks]]` table under a `# managed by agents-setup for <repo>` comment,
+appended after your own; the rest of the file, comments and other tools' blocks included,
+stays as it was, and the file is backed up before each change. The hooks fire in every Kimi
+session, but the runner and the auto-sync check act only when the session's folder is
+inside this repo. Kimi tests a matcher as an unanchored regex, so `match: Bash` becomes
+`^(?:Bash)$`; after-edit hooks match `Write` and `Edit`, whose `path` the runner reads. A
+before-tool hook blocks the call by exiting with 2, its stderr being the reason, as in
+Claude Code. Checked against the source of `kimi` 2.10.1.
+
 Trust: Kimi loads `.kimi-code/mcp.json` and the rules in `local.toml` only after you trust the
 project at the startup prompt. In headless runs, set `KIMI_CODE_TRUST_WORKSPACE=1`.
 
 ## Limits
 
-- Hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`. Writing them
-  there with your consent is on the [roadmap](../roadmap.md).
+- Hooks need a `config.toml` that keeps its `hooks` as `[[hooks]]` tables. An inline
+  `hooks = [...]` array is left untouched, with an error.
+- Hooks were checked by running the written commands with Kimi's payload and by loading the
+  config in `kimi` 2.10.1, not inside a signed-in Kimi session.
 - Secret files are `partial`: `Grep`, the shell and MCP tools can still read a file.
 - Rules with `paths` apply as an instruction to the model, not by a strict path match.

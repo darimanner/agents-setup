@@ -307,6 +307,105 @@ describe("merged TOML files", () => {
     expect(state.merged[CONFIG]).toBeUndefined();
     expect(report.skipped[0]?.reason).toContain("only edits TOML files it created");
   });
+
+  // Kimi Code reads hooks only from a global config.toml that the user and other tools own.
+  describe("top-level array items in a TOML file it did not create", () => {
+    const KIMI = ".kimi/config.toml";
+    const MINE = [
+      'default_model = "k2" # mine',
+      "",
+      "# >>> other-tool hooks >>>",
+      "[[hooks]]",
+      'event = "Stop"',
+      'command = "notify"',
+      "# <<< other-tool hooks <<<",
+      "",
+      "[ui]",
+      'theme = "dark"',
+      "",
+    ].join("\n");
+    const hookItem = (id: string, command: string) =>
+      item(KIMI, ["hooks"], id, { event: "PreToolUse", command, timeout: 60 });
+
+    it("are appended, replaced and removed as text, leaving the rest as it was", () => {
+      const root = makeRepo({ [KIMI]: MINE });
+      const first = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+      const added = raw(root, KIMI);
+      expect(added.startsWith(MINE)).toBe(true);
+      expect(added.slice(MINE.length)).toMatch(
+        /^\n# managed by agents-setup for .+\n\[\[hooks\]\]\nevent = "PreToolUse"\ncommand = "one"\ntimeout = 60\n$/,
+      );
+      const second = applyPlan(root, plan([hookItem("a", "two")]), first.state, options());
+      expect(raw(root, KIMI)).toBe(added.replace('"one"', '"two"'));
+      applyPlan(root, plan([]), second.state, options());
+      expect(raw(root, KIMI)).toBe(MINE);
+    });
+
+    it("leave a file whose array is inline untouched", () => {
+      const inline = 'hooks = [{ event = "Stop", command = "notify" }]\n';
+      const root = makeRepo({ [KIMI]: inline });
+      const { report } = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+      expect(raw(root, KIMI)).toBe(inline);
+      expect(report.errors[0]).toContain("cannot edit in place");
+    });
+
+    it("keep the comments added to a global file agents-setup created", () => {
+      const root = makeRepo({});
+      const home = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-kimi-")));
+      const file = join(home, "config.toml");
+      const opts = options({ external: [file] });
+      const hook = (command: string) =>
+        item(file, ["hooks"], "a", { event: "Stop", command, timeout: 60 });
+      const first = applyPlan(root, plan([hook("one")]), undefined, opts);
+      const mine = `# my settings\ndefault_model = "k2" # keep\n\n${readFileSync(file, "utf8")}`;
+      writeFileSync(file, mine);
+      const second = applyPlan(root, plan([hook("two")]), first.state, opts);
+      expect(readFileSync(file, "utf8")).toBe(mine.replace('"one"', '"two"'));
+      applyPlan(root, plan([]), second.state, opts);
+      expect(readFileSync(file, "utf8")).toBe('# my settings\ndefault_model = "k2" # keep\n');
+    });
+
+    it("remove a global file it created once nothing is left in it", () => {
+      const root = makeRepo({});
+      const home = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-kimi-")));
+      const file = join(home, "config.toml");
+      const opts = options({ external: [file] });
+      const value = { event: "Stop", command: "one", timeout: 60 };
+      const first = applyPlan(root, plan([item(file, ["hooks"], "a", value)]), undefined, opts);
+      applyPlan(root, plan([]), first.state, opts);
+      expect(existsSync(file)).toBe(false);
+    });
+
+    it("count headers with CRLF, comments or quoted names, so their items come off again", () => {
+      for (const mine of [
+        '[[hooks]] # other tool\r\nevent = "Stop"\r\ncommand = "x"\r\n',
+        '[["hooks"]]\nevent = "Stop"\ncommand = "x"\n',
+      ]) {
+        const root = makeRepo({ [KIMI]: mine });
+        const first = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+        expect(raw(root, KIMI)).toContain('command = "one"');
+        // The added lines keep the file's line ending.
+        if (mine.includes("\r")) expect(raw(root, KIMI)).not.toMatch(/[^\r]\n/);
+        applyPlan(root, plan([]), first.state, options());
+        expect(raw(root, KIMI)).toBe(mine);
+      }
+    });
+
+    it("refuse a file whose headers it cannot count, even to append", () => {
+      const mine = "[[hooks]]\nevent = \"Stop\"\ncommand = '''\n[[hooks]]\n'''\n";
+      const root = makeRepo({ [KIMI]: mine });
+      const { report } = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+      expect(raw(root, KIMI)).toBe(mine);
+      expect(report.errors[0]).toContain("cannot edit in place");
+    });
+
+    it("still skip owned keys there", () => {
+      const root = makeRepo({ [KIMI]: MINE });
+      const { report } = applyPlan(root, plan([key(KIMI, ["ui", "x"], 1)]), undefined, options());
+      expect(raw(root, KIMI)).toBe(MINE);
+      expect(report.skipped[0]?.reason).toContain("only edits TOML files it created");
+    });
+  });
 });
 
 describe("a YAML config outside the repo", () => {

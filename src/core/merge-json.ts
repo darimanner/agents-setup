@@ -6,6 +6,7 @@ import { isRecord } from "./formats/common.js";
 import type { Operation } from "./plan.js";
 import { sha256, stableStringify } from "./stable.js";
 import type { MergedFile } from "./state.js";
+import { editTomlItems } from "./toml-edit.js";
 import { editYaml, type YamlEdit } from "./yaml-edit.js";
 
 export type KeyOp = Extract<Operation, { kind: "merge-json" }>;
@@ -125,8 +126,12 @@ export function applyMergedFile(
       ctx.error(`${path}: not a regular file; left untouched`);
       return prev;
     }
-    // Rewriting TOML drops comments and layout, so only files agents-setup created are edited.
-    if (format === "TOML" && !prev?.created) {
+    // Rewriting TOML drops comments and layout, so a file agents-setup did not create is
+    // edited as text, and only in the items of its top-level arrays of tables.
+    const itemsOnly = [...approved, ...pending].every(
+      (op) => op.kind === "merge-json-item" && op.key.length === 1,
+    );
+    if (format === "TOML" && !prev?.created && !itemsOnly) {
       ctx.skip(path, `${NOT_OURS}; agents-setup only edits TOML files it created`);
       return prev;
     }
@@ -140,6 +145,7 @@ export function applyMergedFile(
         source = text;
       } else {
         parsed = format === "TOML" ? parseToml(text) : JSON.parse(text);
+        source = text;
       }
       indent = /^([ \t]+)\S/m.exec(text)?.[1] ?? 2;
       finalNewline = text.endsWith("\n");
@@ -327,22 +333,35 @@ export function applyMergedFile(
     if (Object.keys(owned).length > 0) record.items[kj] = owned;
   }
 
+  // A global TOML file may gain the user's comments after agents-setup created it.
+  const tomlText = format === "TOML" && (!record.created || external);
   if (changed) {
-    if (record.created && Object.keys(doc).length === 0) {
+    if (record.created && Object.keys(doc).length === 0 && !tomlText) {
       if (stat) {
         ctx.remove(abs);
         ctx.removed(path);
       }
-    } else if (format === "YAML") {
-      const text = editYaml(source, edits, ctx.marker ?? "managed by agents-setup");
+    } else if (format === "YAML" || tomlText) {
+      const marker = ctx.marker ?? "managed by agents-setup";
+      const text =
+        format === "YAML"
+          ? editYaml(source, edits, marker)
+          : editTomlItems(source, edits, marker, doc);
       if (text === undefined) {
         ctx.error(`${path}: uses a layout agents-setup cannot edit in place; left untouched`);
         return prev;
       }
-      // The user's own config outside the repo is copied aside before every change.
-      if (external) backupOnce();
-      ctx.write(abs, text);
-      ctx.written(path);
+      if (record.created && text.trim() === "") {
+        if (stat) {
+          ctx.remove(abs);
+          ctx.removed(path);
+        }
+      } else {
+        // The user's own config outside the repo is copied aside before every change.
+        if (external) backupOnce();
+        ctx.write(abs, text);
+        ctx.written(path);
+      }
     } else {
       if (external) backupOnce();
       const text =
