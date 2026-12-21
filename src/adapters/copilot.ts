@@ -25,16 +25,43 @@ const HOOKS = ".github/hooks/agents-setup.json";
 const MCP = ".github/mcp.json";
 const RULES_DIR = ".github/instructions/agents-setup";
 
-/** PascalCase names give Claude-style payloads (`tool_input`) and tool names in matchers. */
+// The Copilot harness's own names: VS Code flags the PascalCase aliases as a deprecated format.
 const EVENTS: Record<HookEvent, string> = {
-  "session-start": "SessionStart",
-  "before-tool": "PreToolUse",
-  "after-edit": "PostToolUse",
-  stop: "Stop",
+  "session-start": "sessionStart",
+  "before-tool": "preToolUse",
+  "after-edit": "postToolUse",
+  stop: "agentStop",
 };
 
-// Claude names match where Copilot applies Claude semantics, runtime names under its regex.
-const EDIT_TOOLS = "Write|Edit|create|edit|apply_patch";
+// Matchers are regexes over the runtime tool names.
+const EDIT_TOOLS = "create|edit|str_replace_editor|apply_patch";
+
+// Runtime tools and the Claude names Copilot maps them to, from its hooks reference.
+const CLAUDE_NAMES: [string, string][] = [
+  ["bash", "Bash"],
+  ["powershell", "Bash"],
+  ["view", "Read"],
+  ["create", "Write"],
+  ["edit", "Edit"],
+  ["str_replace_editor", "Edit"],
+  ["apply_patch", "Edit"],
+  ["grep", "Grep"],
+  ["rg", "Grep"],
+  ["glob", "Glob"],
+  ["web_fetch", "WebFetch"],
+  ["web_search", "WebSearch"],
+  ["ask_user", "AskUserQuestion"],
+  ["update_todo", "TodoWrite"],
+  ["task", "Agent"],
+  ["task", "Task"],
+];
+
+/** A match written with Claude names (`Read|Bash`) also fires on the runtime tools behind them. */
+function runtimeMatcher(match: string): string {
+  const re = new RegExp(`^(?:${match})$`);
+  const extra = CLAUDE_NAMES.filter(([tool, claude]) => re.test(claude) && !re.test(tool));
+  return [...new Set([match, ...extra.map(([tool]) => tool)])].join("|");
+}
 
 // Copilot runs the `powershell` command on Windows and `bash` elsewhere.
 const entry = (command: string, timeoutSec: number, matcher?: string) => ({
@@ -138,8 +165,8 @@ function plan(ctx: AdapterContext) {
       const matcher =
         hook.event === "after-edit"
           ? EDIT_TOOLS
-          : hook.event === "before-tool"
-            ? hook.match
+          : hook.event === "before-tool" && hook.match !== undefined
+            ? runtimeMatcher(hook.match)
             : undefined;
       operations.push({
         kind: "merge-json-item",
@@ -177,9 +204,9 @@ function plan(ctx: AdapterContext) {
     {
       kind: "merge-json-item",
       path: HOOKS,
-      key: ["hooks", "PreToolUse"],
+      key: ["hooks", "preToolUse"],
       id: "agents-setup:secrets",
-      value: entry(deny, 30, "Read"),
+      value: entry(deny, 30, "view"),
     },
     { kind: "write", path: hookRunnerPath("copilot"), content: HOOK_RUNNER, readonly: true },
   );
@@ -187,7 +214,7 @@ function plan(ctx: AdapterContext) {
     operations.push(...autosyncFiles("copilot", ctx.root, ctx.autoSync.cli), {
       kind: "merge-json-item",
       path: HOOKS,
-      key: ["hooks", "SessionStart"],
+      key: ["hooks", "sessionStart"],
       id: AUTOSYNC_ID,
       value: entry(autosyncCommand("copilot", ".", ctx.root), 60),
     });
