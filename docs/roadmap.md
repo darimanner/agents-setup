@@ -50,25 +50,23 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   the Copilot harness. Checked live: OpenCode 2.5 stop hooks in the TUI and in forked
   sessions, Grok Build and Copilot in VS Code reading `.claude/agents/`, the Antigravity
   IDE applying a `model_decision` rule with `paths`.
+- **1.5**: Kimi Code hooks and auto-sync in its global `config.toml`, with consent; a TOML
+  file agents-setup did not create is edited as text, in its own `[[hooks]]` tables only.
+  Windows hook commands hold for a repo path with `$`, a backtick or `%`. A Kimi skill that
+  two nested layers share is linked once. Back on npm, after 1.1.0.
 
 ## Toward 2.0
 
 Grouped into a few releases, so each one is worth updating for. Until an agent has an
 adapter, it can use agent mode.
 
-### 1.5
+### 1.6
 
-- Kimi Code hooks and auto-sync: Kimi runs hooks only from `~/.kimi-code/config.toml`, so
-  write them there with consent, as for Hermes.
-- Windows: no agent has been checked live there yet, and a repo path with `$`, a backtick
-  or `%` breaks the `node` hook command in some shells.
-- Kimi: the same skill in two nested layers is relinked on every `sync`.
-- OpenCode 1 reading `.claude/agents/`.
+- Windows: no agent has been checked live there yet.
 - Antigravity rules back to `trigger: glob` once a release applies it.
 
 ### 2.0
 
 - A better name and a README that shows the tool in action.
 - Any breaking change gathered on the way.
-- On npm and as a prebuilt tarball on the GitHub release. 1.2 and later 1.x releases are
-  git tags only; npm keeps 1.1.0 until then.
+- A prebuilt tarball on the GitHub release.
