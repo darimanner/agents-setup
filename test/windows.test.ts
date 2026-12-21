@@ -35,6 +35,15 @@ describe("Windows hook commands", () => {
     expect(read(join(root, "api/x.ts")).stdout).toBe("");
   });
 
+  it("hold for a repo path with $, a backtick or %", () => {
+    const root = makeRepo({ [hookRunnerPath("claude-code")]: HOOK_RUNNER }, "a$HOME`x`%PATH%");
+    const spec = { event: "deny-read", layer: ".", deny: ["**/.env"] };
+    const command = nodeCommand(root, hookRunnerPath("claude-code"), spec);
+    expect(command).not.toMatch(/[$`%]/);
+    const input = JSON.stringify({ cwd: root, tool_input: { file_path: join(root, ".env") } });
+    expect(JSON.parse(shell(command, root, input).stdout).action).toBe("block");
+  });
+
   it("run a hook command through the platform shell", () => {
     const root = makeRepo({ [hookRunnerPath("claude-code")]: HOOK_RUNNER });
     const spec = { event: "stop", layer: ".", command: 'node -e "process.exit(2)"' };

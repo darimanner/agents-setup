@@ -239,14 +239,16 @@ export const onWindows = () => process.platform === "win32";
  * A command that runs a generated script with node on Windows. Agents there run hooks in
  * cmd.exe, PowerShell, Git Bash or no shell at all, so it uses no variables, `$(...)` or
  * single quotes, and the script path is absolute: a moved repo needs `agents-setup sync`.
- * shortcut: a repo path with `"`, `$` or `%` breaks in some of those shells; quote per shell if
- * one turns up.
+ * A path with `$`, a backtick or `%`, which some of those shells expand even in double quotes,
+ * goes in base64url to a `node -e` loader that runs the script with the same argv.
  */
 export function nodeCommand(root: string, script: string, arg?: unknown): string {
   const path = `${root.replaceAll("\\", "/")}/${script}`;
   const encoded =
     arg === undefined ? "" : ` ${Buffer.from(JSON.stringify(arg)).toString("base64url")}`;
-  return `node "${path}"${encoded}`;
+  if (!/[$`%]/.test(path)) return `node "${path}"${encoded}`;
+  const b64 = Buffer.from(path).toString("base64url");
+  return `node -e "p=Buffer.from('${b64}','base64url').toString();process.argv.splice(1,0,p);import(require('url').pathToFileURL(p))"${encoded}`;
 }
 
 /**
