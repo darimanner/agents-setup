@@ -354,6 +354,14 @@ describe("approve", () => {
     expect(existsSync(join(root, ".mcp.json"))).toBe(true);
     expect((await exec(root, ["approve", "--list"])).stdout).toBe("Nothing waits for approval.\n");
   });
+
+  it("asks about a single item in the singular", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code"]);
+    const result = await exec(root, ["approve"], ["n"]);
+    expect(result.stdout).toContain("Approve 1 item for claude-code? [y/N]");
+    expect(existsSync(join(root, ".mcp.json"))).toBe(false);
+  });
 });
 
 describe("uninstall", () => {
