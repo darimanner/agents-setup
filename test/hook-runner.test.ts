@@ -256,11 +256,11 @@ describe.skipIf(windows)("hook runner", () => {
     const read = (path: string) =>
       spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
         cwd: root,
+        // The camelCase payload as VS Code's Copilot harness sends it: an absolute path.
         input: JSON.stringify({
-          hook_event_name: "PreToolUse",
           cwd: root,
-          tool_name: "Read",
-          tool_input: { path },
+          toolName: "view",
+          toolArgs: { path: join(root, path) },
         }),
         encoding: "utf8",
       });
@@ -281,6 +281,54 @@ describe.skipIf(windows)("hook runner", () => {
       encoding: "utf8",
     });
     expect([bare.status, bare.stdout]).toEqual([0, ""]);
+  });
+
+  it("reads the files of a Copilot apply_patch, passed as a bare string", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "after-edit",
+      layer: "web",
+      format: "copilot",
+      match: "**/*.ts",
+      command: "echo {file} >> out.txt",
+    };
+    const patch = [
+      "*** Begin Patch",
+      `*** Add File: ${join(root, "web/src/b.ts")}`,
+      "+export const y = 2;",
+      `*** Update File: ${join(root, "web/src/a.ts")}`,
+      `*** Add File: ${join(root, "docs/c.ts")}`,
+      "*** End Patch",
+    ].join("\n");
+    const stdin = JSON.stringify({ cwd: root, toolName: "apply_patch", toolArgs: patch });
+    const result = spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
+      cwd: root,
+      input: stdin,
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("web/src/b.ts\nweb/src/a.ts\n");
+  });
+
+  it("reads the path of a Copilot edit tool from its arguments", () => {
+    const root = setup({}, hookRunnerPath("copilot"));
+    const spec: HookSpec = {
+      event: "after-edit",
+      layer: ".",
+      format: "copilot",
+      command: "echo {file} > out.txt",
+    };
+    const stdin = JSON.stringify({
+      cwd: root,
+      toolName: "edit",
+      toolArgs: { path: join(root, "a.ts"), old_str: "1", new_str: "2" },
+    });
+    spawnSync("/bin/sh", ["-c", runnerCommand("copilot", ".", spec, root)], {
+      cwd: root,
+      input: stdin,
+      encoding: "utf8",
+    });
+    expect(readFileSync(join(root, "out.txt"), "utf8")).toBe("a.ts\n");
   });
 
   it("lets only exit 2 of a Copilot before-tool hook deny, as in the other agents", () => {

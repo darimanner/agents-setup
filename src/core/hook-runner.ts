@@ -14,7 +14,8 @@ export interface HookSpec {
   allow?: string[];
   /**
    * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
-   * denies on exit 2; grok reads `{decision: "deny"}` and names its read path `target_file`.
+   * denies on exit 2 and passes `toolArgs`; grok reads `{decision: "deny"}` and names its read
+   * path `target_file`.
    * Unset: Claude Code, Codex and Hermes shapes.
    */
   format?: "cursor" | "copilot" | "antigravity" | "grok";
@@ -92,13 +93,18 @@ try {
 } catch {}
 const cwd = data && typeof data.cwd === "string" ? data.cwd : root;
 const grok = spec.format === "grok";
-const args = (data && (grok ? data.tool_input : data.toolCall && data.toolCall.args)) || {};
+const copilot = spec.format === "copilot";
+// Copilot's camelCase events pass toolArgs, a bare string for apply_patch.
+const raw = data && (grok ? data.tool_input : copilot ? data.toolArgs : data.toolCall && data.toolCall.args);
+const args = (raw && typeof raw === "object" && raw) || {};
 // Antigravity names its arguments in PascalCase (Path); other tools may name theirs otherwise,
 // so every string argument whose name holds "path" or "file" counts, in any case.
 const argPaths = Object.entries(args)
   .filter(([key, value]) => /path|file/i.test(key) && typeof value === "string")
   .map(([, value]) => value);
-const tool = (data && data.tool_input) || (gravity ? { path: argPaths[0] } : {});
+const tool =
+  (data && data.tool_input) ||
+  (gravity || copilot ? { path: argPaths[0], patch: typeof raw === "string" ? raw : undefined } : {});
 const inRepo = (path) => relative(real(root), real(resolve(real(cwd), path))).split(sep).join("/");
 
 // Cursor blocks a permission hook whose output is not a decision; other events ignore it.
@@ -114,7 +120,7 @@ const allow = (code) => {
 if (spec.event === "deny-read") {
   // A tool call this runner cannot read must not pass as an ordinary one.
   if (gravity && !(data && typeof data.toolCall === "object" && data.toolCall)) denyGravity(FAILED);
-  const candidates = gravity || grok
+  const candidates = gravity || grok || copilot
     ? argPaths
     : [cursor ? data && data.file_path : (tool.path ?? tool.file_path)];
   const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
@@ -127,7 +133,7 @@ if (spec.event === "deny-read") {
   if (rel === undefined) allow(0);
   const message = "agents-setup: " + rel + " is a secret file; ask the user to add an exception";
   if (gravity || grok) denyGravity(message);
-  if (spec.format === "copilot") {
+  if (copilot) {
     // Exit 2 denies whatever the output says; the JSON carries the reason to the agent.
     const reason = { permissionDecision: "deny", permissionDecisionReason: message };
     process.stdout.write(JSON.stringify(reason));
@@ -156,7 +162,7 @@ if (spec.event !== "after-edit") {
   if (!cursor) {
     const code = run(spec.command);
     // Copilot's preToolUse denies on any failure; only exit 2 blocks in the neutral format.
-    process.exit(spec.format === "copilot" && code !== 2 ? 0 : code);
+    process.exit(copilot && code !== 2 ? 0 : code);
   }
   // Cursor's preToolUse takes a decision: pass the command's own if it printed one.
   const result = spawnSync(spec.command, {

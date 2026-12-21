@@ -678,8 +678,8 @@ describe("copilot", () => {
     expect(install.code).toBe(0);
     expect(install.stdout).toContain("  secret files: partial\n");
     expect(json(root, HOOKS).version).toBe(1);
-    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
-    expect(json(root, HOOKS).hooks.SessionStart).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.sessionStart).toHaveLength(1);
     expect(existsSync(join(root, ".github/skills/ui/SKILL.md"))).toBe(true);
     expect(json(root, ".github/mcp.json").mcpServers.docs.type).toBe("http");
     expect(lstatSync(join(root, ".github/skills/ui")).isSymbolicLink()).toBe(true);
@@ -713,8 +713,23 @@ describe("copilot", () => {
     execFileSync("git", ["add", SETTINGS, ".github/hooks/team.json"], { cwd: root });
     const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
     expect(install.stdout).toContain("  secret files: partial\n");
-    expect(json(root, HOOKS).hooks.PreToolUse).toHaveLength(1);
+    expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
     expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
+  });
+
+  it("moves hooks from the old PascalCase events on sync", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "copilot", "--yes"]);
+    // Rewrite file and state into what agents-setup 1.3 left: PascalCase event keys.
+    const old = (s: string) =>
+      s.replaceAll("preToolUse", "PreToolUse").replaceAll("sessionStart", "SessionStart");
+    for (const path of [HOOKS, ".agents/.state/copilot.json"]) {
+      writeFileSync(join(root, path), old(readFileSync(join(root, path), "utf8")));
+    }
+    expect(Object.keys(json(root, HOOKS).hooks).sort()).toEqual(["PreToolUse", "SessionStart"]);
+    const sync = await exec(root, ["sync", "--agent", "copilot"]);
+    expect(sync.code).toBe(0);
+    expect(Object.keys(json(root, HOOKS).hooks).sort()).toEqual(["preToolUse", "sessionStart"]);
   });
 });
 
