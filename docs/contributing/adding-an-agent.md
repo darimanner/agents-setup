@@ -40,6 +40,12 @@ explicit consent and an issue to agree on the approach first.
   hook. A missing runner or `node` must let the action through.
 - Prefer a file of agents-setup's own (Copilot's `.github/hooks/agents-setup.json`) over
   merging into a shared map that is strict or that may override other sources.
+- A global config is written only with consent (`ctx.allowGlobal`; otherwise return
+  `globalSkipped`), and its hooks fire in every project: build them with
+  `globalRunnerCommand` and `globalAutosyncCommand`, which act only for sessions inside the
+  repo (Hermes, Kimi Code). A TOML file agents-setup did not create is edited as text, and
+  only in the items of its top-level arrays of tables (`merge-json-item` with a one-segment
+  key, such as Kimi's `[[hooks]]`); owned keys there are skipped.
 - An agent with no hook config but a plugin API gets a generated plugin that calls the
   shared runner and the auto-sync script (OpenCode's `.opencode/plugins/`), so the hook
   logic stays in one place.

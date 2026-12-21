@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { kimi } from "../src/adapters/kimi.js";
+import { AUTOSYNC_ID, autosyncPath } from "../src/core/autosync.js";
+import { HOOK_RUNNER, hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
-import { makeRepo, planWith } from "./helpers.js";
+import { itPosix, makeRepo, planWith, writeFiles } from "./helpers.js";
 
 const RULES = ".kimi-code/AGENTS.md";
 const MCP = ".kimi-code/mcp.json";
@@ -109,26 +115,124 @@ describe("kimi adapter: MCP servers", () => {
 });
 
 describe("kimi adapter: hooks, plugins and auto-sync", () => {
-  it("skips hooks and plugins with a warning and plans no auto-sync", () => {
-    const { operations, warnings } = planWith(
+  let home: string;
+  beforeEach(() => {
+    home = realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-kimi-")));
+    vi.stubEnv("KIMI_CODE_HOME", home);
+    return () => vi.unstubAllEnvs();
+  });
+  const HOOKS = {
+    ".agents/hooks.yaml":
+      "hooks:\n  guard:\n    event: before-tool\n    match: Bash\n    command: ./check.sh\n",
+    "web/.agents/hooks.yaml":
+      'hooks:\n  fmt:\n    event: after-edit\n    match: "**/*.ts"\n    command: prettier -w {file}\n  bye:\n    event: stop\n    command: echo bye\n',
+  };
+  const autoSync = { cli: "/x/main.js" };
+  const config = (ops: Operation[]) =>
+    ops.flatMap((op) =>
+      op.kind === "merge-json-item" && op.path === join(home, "config.toml") ? [op] : [],
+    );
+
+  it("leaves the global config alone without consent and says what it skipped", () => {
+    const { operations, globalSkipped, warnings } = planWith(kimi, HOOKS, makeRepo({}), {
+      autoSync,
+    });
+    expect(config(operations)).toEqual([]);
+    expect(operations.some((o) => o.path.includes(".agents/.state/bin/"))).toBe(false);
+    expect(globalSkipped).toEqual({
+      file: join(home, "config.toml"),
+      items: [
+        "hook guard (.): on before-tool runs ./check.sh",
+        "hook fmt (web): on after-edit runs prettier -w {file}",
+        "hook bye (web): on stop runs echo bye",
+        "auto-sync: sync this repo when a Kimi Code session starts in it",
+      ],
+    });
+    expect(warnings).toContain(
+      `4 items skipped: Kimi Code runs hooks only from ${join(home, "config.toml")}; install with --allow-global to write them there`,
+    );
+  });
+
+  it("writes hooks and auto-sync into the global config.toml with consent", () => {
+    const root = makeRepo({});
+    const { operations, approvals } = planWith(kimi, HOOKS, root, {
+      autoSync,
+      allowGlobal: true,
+    });
+    const items = config(operations);
+    expect(items.every((op) => op.key.length === 1 && op.key[0] === "hooks")).toBe(true);
+    const byId = Object.fromEntries(items.map((op) => [op.id, op]));
+    // Kimi Code tests a matcher as an unanchored regex.
+    expect(byId[".:guard"]?.value).toMatchObject({
+      event: "PreToolUse",
+      matcher: "^(?:Bash)$",
+      timeout: 60,
+    });
+    expect(byId["web:fmt"]?.value).toMatchObject({
+      event: "PostToolUse",
+      matcher: "^(?:Write|Edit)$",
+    });
+    expect(byId["web:bye"]?.value).toMatchObject({ event: "Stop" });
+    expect(byId["web:bye"]?.value).not.toHaveProperty("matcher");
+    expect(byId[AUTOSYNC_ID]?.value).toMatchObject({ event: "SessionStart" });
+    expect(approvals.map((a) => a.id).sort()).toEqual(
+      [byId[".:guard"], byId["web:fmt"], byId["web:bye"]].map((op) => op?.approval).sort(),
+    );
+    expect(operations.some((o) => o.path === hookRunnerPath("kimi"))).toBe(true);
+    expect(operations.some((o) => o.path === autosyncPath("kimi"))).toBe(true);
+  });
+
+  it("skips them when Kimi Code is not set up", () => {
+    vi.stubEnv("KIMI_CODE_HOME", join(home, "missing"));
+    const { operations, warnings } = planWith(kimi, HOOKS, makeRepo({}), {
+      autoSync,
+      allowGlobal: true,
+    });
+    expect(operations.some((o) => o.path.endsWith("config.toml"))).toBe(false);
+    expect(warnings.some((w) => w.includes("Kimi Code is not set up here"))).toBe(true);
+  });
+
+  itPosix("runs a hook only for sessions in the repo, and blocks on exit 2", () => {
+    const root = makeRepo({ "check.sh": 'echo "no shell today" >&2; exit 2\n' });
+    const { operations } = planWith(
       kimi,
       {
-        ".agents/hooks.yaml": "hooks:\n  guard:\n    event: before-tool\n    command: ./check.sh\n",
-        ".agents/plugins.yaml": "plugins:\n  kimi:\n    - name: tools\n      source: ./tools\n",
+        ".agents/hooks.yaml":
+          "hooks:\n  guard:\n    event: before-tool\n    match: Bash\n    command: sh check.sh\n",
       },
-      makeRepo({}),
-      { autoSync: { cli: "/x/main.js" } },
+      root,
+      { allowGlobal: true },
     );
-    expect(warnings).toContain(
-      'Hook "guard" is skipped: Kimi Code runs hooks only from its global config.toml',
-    );
+    writeFiles(root, { [hookRunnerPath("kimi")]: HOOK_RUNNER });
+    const command = String((config(operations)[0]?.value as { command?: string })?.command);
+    // Kimi Code's own payload: snake_case, with the session folder in cwd.
+    const call = (cwd: string) =>
+      spawnSync(command, {
+        shell: true,
+        cwd,
+        encoding: "utf8",
+        input: JSON.stringify({
+          hook_event_name: "PreToolUse",
+          session_id: "s",
+          cwd,
+          tool_name: "Bash",
+          tool_input: { command: "ls" },
+          tool_call_id: "c",
+        }),
+      });
+    const inside = call(root);
+    expect(inside.status).toBe(2);
+    expect(inside.stderr).toContain("no shell today");
+    expect(call(home).status).toBe(0);
+  });
+
+  it("still skips Kimi plugins", () => {
+    const { warnings } = planWith(kimi, {
+      ".agents/plugins.yaml": "plugins:\n  kimi:\n    - name: tools\n      source: ./tools\n",
+    });
     expect(warnings).toContain(
       'Plugin "tools" is skipped: Kimi Code plugins are not supported yet',
     );
-    expect(warnings).toContain(
-      "Auto-sync is skipped: Kimi Code runs hooks only from its global config.toml; run agents-setup sync after a pull",
-    );
-    expect(operations.some((o) => o.path.includes("autosync"))).toBe(false);
   });
 });
 

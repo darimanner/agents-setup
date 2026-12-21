@@ -307,6 +307,55 @@ describe("merged TOML files", () => {
     expect(state.merged[CONFIG]).toBeUndefined();
     expect(report.skipped[0]?.reason).toContain("only edits TOML files it created");
   });
+
+  // Kimi Code reads hooks only from a global config.toml that the user and other tools own.
+  describe("top-level array items in a TOML file it did not create", () => {
+    const KIMI = ".kimi/config.toml";
+    const MINE = [
+      'default_model = "k2" # mine',
+      "",
+      "# >>> other-tool hooks >>>",
+      "[[hooks]]",
+      'event = "Stop"',
+      'command = "notify"',
+      "# <<< other-tool hooks <<<",
+      "",
+      "[ui]",
+      'theme = "dark"',
+      "",
+    ].join("\n");
+    const hookItem = (id: string, command: string) =>
+      item(KIMI, ["hooks"], id, { event: "PreToolUse", command, timeout: 60 });
+
+    it("are appended, replaced and removed as text, leaving the rest as it was", () => {
+      const root = makeRepo({ [KIMI]: MINE });
+      const first = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+      const added = raw(root, KIMI);
+      expect(added.startsWith(MINE)).toBe(true);
+      expect(added.slice(MINE.length)).toMatch(
+        /^\n# managed by agents-setup for .+\n\[\[hooks\]\]\nevent = "PreToolUse"\ncommand = "one"\ntimeout = 60\n$/,
+      );
+      const second = applyPlan(root, plan([hookItem("a", "two")]), first.state, options());
+      expect(raw(root, KIMI)).toBe(added.replace('"one"', '"two"'));
+      applyPlan(root, plan([]), second.state, options());
+      expect(raw(root, KIMI)).toBe(MINE);
+    });
+
+    it("leave a file whose array is inline untouched", () => {
+      const inline = 'hooks = [{ event = "Stop", command = "notify" }]\n';
+      const root = makeRepo({ [KIMI]: inline });
+      const { report } = applyPlan(root, plan([hookItem("a", "one")]), undefined, options());
+      expect(raw(root, KIMI)).toBe(inline);
+      expect(report.errors[0]).toContain("cannot edit in place");
+    });
+
+    it("still skip owned keys there", () => {
+      const root = makeRepo({ [KIMI]: MINE });
+      const { report } = applyPlan(root, plan([key(KIMI, ["ui", "x"], 1)]), undefined, options());
+      expect(raw(root, KIMI)).toBe(MINE);
+      expect(report.skipped[0]?.reason).toContain("only edits TOML files it created");
+    });
+  });
 });
 
 describe("a YAML config outside the repo", () => {

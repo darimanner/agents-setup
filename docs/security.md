@@ -92,8 +92,8 @@ version: its auto-sync keeps running the 1.0 copy it was installed with, so `sta
   alone. If any file there is committed to git, `install`, `sync`, `approve` and
   `uninstall` stop until you remove it, because it could carry someone else's approvals
   or scripts. Templates never bring files into `.agents/.state/`, in any letter case.
-- Hermes Agent keeps MCP servers and hooks only in its global config. agents-setup skips
-  them unless you allow global writes for the project (`--allow-global`, or yes when
-  `install` asks). It then changes only its own entries, marks each with the project path,
-  keeps the rest of the file byte for byte, backs the file up first, and removes the entries
-  on `uninstall`. Approval still applies to each of them.
+- Hermes Agent keeps MCP servers and hooks only in its global config, and Kimi Code its
+  hooks. agents-setup skips them unless you allow global writes for the project
+  (`--allow-global`, or yes when `install` asks). It then changes only its own entries,
+  marks each with the project path, keeps the rest of the file byte for byte, backs the file
+  up first, and removes the entries on `uninstall`. Approval still applies to each of them.
