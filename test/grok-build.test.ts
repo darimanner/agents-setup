@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { grokBuild } from "../src/adapters/grok-build.js";
+import { parsePlugins } from "../src/core/formats/plugins.js";
 import type { Operation } from "../src/core/plan.js";
 import { itPosix, makeRepo, planWith, writeFiles } from "./helpers.js";
 
@@ -86,17 +87,23 @@ describe("grok-build adapter", () => {
     expect(warnings).toEqual([expect.stringContaining('"db" from frontend is active')]);
   });
 
-  it("skips its plugins with a warning, under grok-build or the old cursor key", () => {
-    for (const key of ["grok-build", "cursor"]) {
-      const { operations, warnings, approvals } = planFor({
-        ".agents/plugins.yaml": `plugins:\n  ${key}:\n    - name: linear\n`,
-      });
-      expect(operations).toEqual([]);
-      expect(approvals).toEqual([]);
-      expect(warnings).toEqual([
-        'Plugin "linear" (.) skipped: Grok Build installs plugins from its app, not from project files',
-      ]);
-    }
+  it("skips its plugins with a warning", () => {
+    const { operations, warnings, approvals } = planFor({
+      ".agents/plugins.yaml": "plugins:\n  grok-build:\n    - name: linear\n",
+    });
+    expect(operations).toEqual([]);
+    expect(approvals).toEqual([]);
+    expect(warnings).toEqual([
+      'Plugin "linear" (.) skipped: Grok Build installs plugins from its app, not from project files',
+    ]);
+  });
+
+  it("asks to rename a cursor plugins key", () => {
+    const text = "plugins:\n  cursor:\n    - name: linear\n";
+    const { diagnostics } = parsePlugins(".", ".agents/plugins.yaml", text);
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ message: "cursor was renamed to grok-build: rename the key" }),
+    ]);
   });
 
   it("is named for the rename", () => {

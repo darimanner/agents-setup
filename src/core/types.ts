@@ -22,11 +22,10 @@ export const AGENT_IDS: readonly AgentId[] = [
 ];
 
 /** Old ids that still work on the command line and in `plugins.yaml`. */
-export const AGENT_ALIASES: Readonly<Record<string, AgentId>> = { cursor: "grok-build" };
+export const RENAMED_AGENTS: Readonly<Record<string, AgentId>> = { cursor: "grok-build" };
 
-export function canonicalAgent(id: string): string {
-  return AGENT_ALIASES[id] ?? id;
-}
+export const renamedTo = (id: string): AgentId | undefined =>
+  Object.hasOwn(RENAMED_AGENTS, id) ? RENAMED_AGENTS[id] : undefined;
 
 export interface Diagnostic {
   level: "error" | "warning";

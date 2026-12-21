@@ -23,9 +23,9 @@ import {
 import {
   AGENT_IDS,
   type AgentId,
-  canonicalAgent,
   type Diagnostic,
   type LayerContent,
+  renamedTo,
 } from "../core/types.js";
 import { trackedJsonDiagnostics, validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
@@ -63,19 +63,13 @@ export function openRepo(cwd: string, io: Io): Repo {
   return { root, files, layers: discoverLayers(files) };
 }
 
-/** Agent ids as given, old ids replaced; each old id is named once. */
-export function canonicalAgents(ids: string[], io: Io): string[] {
-  const told = new Set<string>();
-  const canonical = ids.map((id) => {
-    const to = canonicalAgent(id);
-    if (to !== id && !told.has(id)) {
-      told.add(id);
-      io.stderr(`${id} is now ${to}\n`);
-    }
-    return to;
-  });
-  // `--agent cursor --agent grok-build` names one agent twice.
-  return [...new Set(canonical)];
+/** Agent ids as given, each once; a renamed id is an error that names the new one. */
+export function namedAgents(ids: string[]): string[] {
+  for (const id of ids) {
+    const to = renamedTo(id);
+    if (to) throw new CommandError(`${id} was renamed to ${to}: use --agent ${to}`);
+  }
+  return [...new Set(ids)];
 }
 
 export function supportedAgents(): AgentId[] {

@@ -1,10 +1,4 @@
-import {
-  AGENT_IDS,
-  type AgentId,
-  canonicalAgent,
-  type Diagnostic,
-  type PluginRef,
-} from "../types.js";
+import { AGENT_IDS, type AgentId, type Diagnostic, type PluginRef, renamedTo } from "../types.js";
 import { error, isRecord, parseYamlFile, unknownKeys, warning } from "./common.js";
 
 const OPTIONAL_FIELDS = ["marketplace", "source", "version"] as const;
@@ -24,19 +18,21 @@ export function parsePlugins(
   }
 
   const plugins: PluginRef[] = [];
-  for (const [key, list] of Object.entries(data.plugins)) {
-    const agent = canonicalAgent(key);
-    if (!AGENT_IDS.includes(agent as AgentId)) {
+  for (const [agent, list] of Object.entries(data.plugins)) {
+    const renamed = renamedTo(agent);
+    if (renamed) {
+      diagnostics.push(warning(file, `${agent} was renamed to ${renamed}: rename the key`));
+    } else if (!AGENT_IDS.includes(agent as AgentId)) {
       diagnostics.push(
         warning(file, `No adapter for agent "${agent}" yet; its plugins are kept for agent mode`),
       );
     }
     if (!Array.isArray(list)) {
-      diagnostics.push(error(file, `plugins.${key} must be a list`));
+      diagnostics.push(error(file, `plugins.${agent} must be a list`));
       continue;
     }
     list.forEach((raw: unknown, index) => {
-      const where = `plugins.${key}[${index}]`;
+      const where = `plugins.${agent}[${index}]`;
       if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "") {
         diagnostics.push(error(file, `${where} needs a name`));
         return;
