@@ -62,12 +62,13 @@ adapter, it can use agent mode.
 - Done in `dev`: Claude Code in a linked worktree reads the worktree's own local settings
   too (checked live), so the warning is gone; secret-file rules are now absolute, so a
   session started in a subfolder no longer misses the root's secrets.
-- Live checks still open:
-  - OpenCode: stop hooks in the interactive TUI (`opencode run` exits with the turn and
-    never runs them), and whether a forked session with a `parentID` skips its hooks.
-  - Grok Build, OpenCode 1, and Copilot in VS Code reading `.claude/agents/`.
-  - Antigravity: rules with `paths` now go out as `model_decision` (checked in `agy`
-    1.6.0). Check them in the IDE, and move back to `trigger: glob` once a release applies it.
+- Done in `dev`: Copilot hooks use the camelCase events of the Copilot harness, which VS
+  Code no longer flags as the deprecated Local format; `sync` moves the old ones.
+- Checked live: OpenCode 2.5 runs stop hooks in the TUI, and a forked session (a `fork`
+  field, no `parentID`) runs its hooks; Grok Build and Copilot in VS Code read
+  `.claude/agents/`; the Antigravity IDE applies a `model_decision` rule with `paths`.
+- Still open: OpenCode 1 reading `.claude/agents/`, and Antigravity rules back to
+  `trigger: glob` once a release applies it.
 
 ### 2.0
 
