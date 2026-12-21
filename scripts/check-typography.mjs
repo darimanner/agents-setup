@@ -29,6 +29,8 @@ for (const file of process.argv.slice(2)) {
   } catch {
     continue;
   }
+  // CI passes every tracked file; a NUL byte marks a binary one, as git decides it.
+  if (text.includes("\0")) continue;
   text.split("\n").forEach((line, index) => {
     for (const char of line) {
       const code = char.codePointAt(0);
