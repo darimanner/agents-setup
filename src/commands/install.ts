@@ -4,11 +4,11 @@ import {
   approveAll,
   type Choices,
   CommandError,
-  canonicalAgents,
   confirm,
   describeItem,
   execute,
   installedAgents,
+  namedAgents,
   openRepo,
   pendingItems,
   prepare,
@@ -47,13 +47,13 @@ function splitList(answer: string): string[] {
 }
 
 export async function chooseAgents(io: Io, given: string[] | undefined): Promise<string[]> {
-  if (given?.length) return canonicalAgents(given, io);
+  if (given?.length) return namedAgents(given);
   const supported = supportedAgents();
   if (!io.prompt) {
     throw new CommandError(`Pass --agent <id>. Supported: ${supported.join(", ")}`);
   }
   const answer = await io.prompt(`Agent (${supported.join(", ")}) [${supported[0]}]: `);
-  return answer.trim() ? canonicalAgents(splitList(answer), io) : [supported[0] as string];
+  return answer.trim() ? namedAgents(splitList(answer)) : [supported[0] as string];
 }
 
 /** The scopes asked for; undefined when Enter at the prompt keeps the installed ones. */

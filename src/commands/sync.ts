@@ -1,13 +1,13 @@
 import { isWithin } from "../core/layers.js";
-import type { AgentId } from "../core/types.js";
+import { type AgentId, renamedTo } from "../core/types.js";
 import type { Io } from "../io.js";
 import {
   approveAll,
   CommandError,
-  canonicalAgents,
   execute,
   installedAgents,
   loadState,
+  namedAgents,
   openRepo,
   type Prepared,
   pendingItems,
@@ -35,8 +35,8 @@ export interface SyncValues {
 }
 
 /** Agents to act on: the ones named, or every installed one. */
-export function targetAgents(repo: Repo, named: string[] | undefined, io: Io): AgentId[] {
-  return (named?.length ? canonicalAgents(named, io) : installedAgents(repo.root)) as AgentId[];
+export function targetAgents(repo: Repo, named: string[] | undefined): AgentId[] {
+  return (named?.length ? namedAgents(named) : installedAgents(repo.root)) as AgentId[];
 }
 
 /**
@@ -57,8 +57,10 @@ export function recordedScopes(repo: Repo, agent: AgentId, io: Io, quiet: boolea
 
 export async function syncCommand(values: SyncValues, cwd: string, io: Io): Promise<number> {
   const repo = openRepo(cwd, io);
-  const agents = targetAgents(repo, values.agent, io);
   const quiet = values.quiet === true;
+  // 1.1 auto-sync scripts still call `sync --agent cursor --quiet`; that sync rewrites them.
+  const named = quiet ? values.agent?.map((id) => renamedTo(id) ?? id) : values.agent;
+  const agents = targetAgents(repo, named);
   if (agents.length === 0) {
     if (!quiet) io.stdout("No agents installed. Run agents-setup install.\n");
     return 0;

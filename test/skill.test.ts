@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADAPTERS } from "../src/adapters/index.js";
 import { run } from "../src/cli.js";
 import { parseSkill } from "../src/core/formats/skills.js";
 import { sha256 } from "../src/core/stable.js";
@@ -45,6 +46,10 @@ describe("skill install", () => {
     }
     expect(result.stdout).toContain(`claude-code: installed ${join(home, ".claude/skills")}`);
     expect(result.stdout).toContain("Set up this project for me.");
+  });
+
+  it("lists every agent that has an adapter in its --agent table", () => {
+    for (const id of Object.keys(ADAPTERS)) expect(SOURCE).toContain(`| \`${id}\` `);
   });
 
   it("installs for Antigravity into its global config folder", async () => {

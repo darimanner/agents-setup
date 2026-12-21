@@ -572,27 +572,27 @@ describe("generated names", () => {
 });
 
 describe("grok-build", () => {
-  it("runs an agent named twice through its alias once", async () => {
+  it("runs an agent named twice once", async () => {
     const root = makeRepo(REPO);
-    const args = ["--agent", "cursor", "--agent", "grok-build", "--yes"];
+    const args = ["--agent", "grok-build", "--agent", "grok-build", "--yes"];
     const install = await exec(root, ["install", ...args]);
     expect(install.code).toBe(0);
     expect(install.stdout.split("grok-build: scopes").length).toBe(2);
   });
 
+  it("rejects the renamed cursor id before it writes anything", async () => {
+    const root = makeRepo(REPO);
+    const args = ["--agent", "claude-code", "--agent", "cursor", "--yes"];
+    const install = await exec(root, ["install", ...args]);
+    expect(install.code).toBe(1);
+    expect(install.stderr).toContain("cursor was renamed to grok-build");
+    expect(existsSync(join(root, ".agents/.state/claude-code.json"))).toBe(false);
+  });
+
   it("writes .cursor files, keeps them out of git and removes them on uninstall", async () => {
     const root = makeRepo(REPO);
-    // The old id still works, says so once, and records the new one.
-    const install = await exec(root, ["install", "--agent", "cursor", "--yes"]);
+    const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
     expect(install.code).toBe(0);
-    expect(install.stderr.split("cursor is now grok-build").length).toBe(2);
-    expect(install.stdout).not.toContain("cursor is now");
-    // Agent mode parses this output, so notes and warnings stay out of it.
-    const list = await exec(root, ["approve", "--list", "--json", "--agent", "cursor"]);
-    expect(() => JSON.parse(list.stdout)).not.toThrow();
-    expect(list.stderr).toContain("cursor is now grok-build");
-    expect(existsSync(join(root, ".agents/.state/grok-build.json"))).toBe(true);
-    expect(existsSync(join(root, ".agents/.state/cursor.json"))).toBe(false);
     expect(install.stdout).toContain("  secret files: partial\n");
     const hooks = json(root, ".cursor/hooks.json");
     expect(hooks.version).toBe(1);
@@ -608,7 +608,7 @@ describe("grok-build", () => {
     await exec(root, ["sync"]);
     expect(json(root, ".cursor/hooks.json").version).toBe(1);
 
-    await exec(root, ["uninstall", "--agent", "cursor"]);
+    await exec(root, ["uninstall", "--agent", "grok-build"]);
     expect(existsSync(join(root, ".cursor"))).toBe(false);
   });
 
@@ -627,9 +627,12 @@ describe("grok-build", () => {
     rmSync(join(dir, "grok-build.json"));
     renameSync(join(dir, "bin/hook-grok-build.mjs"), join(dir, "bin/hook-cursor.mjs"));
 
-    const sync = await exec(root, ["sync"]);
+    // The call a 1.1 auto-sync script still makes.
+    const sync = await exec(root, ["sync", "--agent", "cursor", "--quiet"]);
     expect(sync.code).toBe(0);
     expect(existsSync(join(dir, "cursor.json"))).toBe(false);
+    const typed = await exec(root, ["sync", "--agent", "cursor"]);
+    expect(typed.stderr).toContain("cursor was renamed to grok-build");
     // Both state files: the warning goes to stderr, so --json output still parses.
     writeFiles(root, { ".agents/.state/cursor.json": "{}" });
     const both = await exec(root, ["approve", "--list", "--json"]);

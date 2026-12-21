@@ -92,7 +92,7 @@ teammate on Grok Build or Codex runs the same command with their agent and gets 
 
 ## Quick start
 
-With the CLI (Node.js 22 or later):
+With the CLI (Node.js 24 or later):
 
 ```bash
 npx agents-setup install --agent claude-code --scope frontend

@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.base_ref == 'dev' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
-        node: ${{ fromJSON(github.base_ref == 'dev' && '[26]' || '[22, 26]') }}
+        node: ${{ fromJSON(github.base_ref == 'dev' && '[26]' || '[24, 26]') }}
     defaults:
       run:
         shell: bash
