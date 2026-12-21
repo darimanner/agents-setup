@@ -61,6 +61,16 @@ describe("kimi adapter: skills and subagents", () => {
       'Skill "ui" from web is offered in the whole repo: Kimi Code reads skills only at the repo root',
     );
   });
+
+  // Two links to one path flip on every sync.
+  it("links a skill two nested layers share once", () => {
+    const skill = "---\nname: ui\ndescription: UI\n---\nDo UI.\n";
+    const { operations } = planWith(kimi, {
+      "web/.agents/skills/ui/SKILL.md": skill,
+      "app/.agents/skills/ui/SKILL.md": skill,
+    });
+    expect(operations.filter((o) => o.path === ".kimi-code/skills/ui")).toHaveLength(1);
+  });
 });
 
 describe("kimi adapter: MCP servers", () => {

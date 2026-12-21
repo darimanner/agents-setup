@@ -66,8 +66,12 @@ function plan(ctx: AdapterContext) {
   if (rules.length > 0) {
     operations.push({ kind: "write", path: RULES, content: instructions(rules), readonly: true });
   }
+  const linked = new Set<string>();
   for (const content of nested) {
     for (const skill of content.skills) {
+      // validate allows the same skill in two layers only when identical: link it once.
+      if (linked.has(skill.name)) continue;
+      linked.add(skill.name);
       operations.push({
         kind: "symlink",
         path: `.kimi-code/skills/${skill.name}`,
