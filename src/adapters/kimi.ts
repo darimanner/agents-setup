@@ -1,9 +1,15 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { plural } from "../commands/format.js";
+import { AUTOSYNC_ID, autosyncFiles, globalAutosyncCommand } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
+import { globalRunnerCommand, HOOK_RUNNER, hookRunnerPath } from "../core/hook-runner.js";
 import { expandForExceptions, hasGlobChars, ruleSet } from "../core/permissions.js";
-import { usedApprovals } from "../core/plan.js";
+import { type Operation, type Plan, usedApprovals } from "../core/plan.js";
 import { listMatchingFiles } from "../core/repo.js";
 import { claudeAgentFile, subagentOps } from "../core/subagents.js";
-import type { McpServer } from "../core/types.js";
+import type { HookEvent, McpServer } from "../core/types.js";
 import { instructions } from "./codex.js";
 import type { Adapter, AdapterContext } from "./types.js";
 
@@ -11,7 +17,15 @@ const NAME = "Kimi Code";
 const RULES = ".kimi-code/AGENTS.md";
 const MCP = ".kimi-code/mcp.json";
 const LOCAL = ".kimi-code/local.toml";
-const GLOBAL_HOOKS = "Kimi Code runs hooks only from its global config.toml";
+const home = () => process.env.KIMI_CODE_HOME ?? join(homedir(), ".kimi-code");
+const configFile = () => join(home(), "config.toml");
+const EVENTS: Record<HookEvent, string> = {
+  "session-start": "SessionStart",
+  "before-tool": "PreToolUse",
+  "after-edit": "PostToolUse",
+  stop: "Stop",
+};
+const EDIT_TOOLS = "Write|Edit";
 
 const exactRef = (value: string) => /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value)?.[1];
 const hasRef = (value: string) => value.includes("${");
@@ -51,6 +65,84 @@ function serverConfig(server: McpServer): Record<string, unknown> | string {
   };
 }
 
+/**
+ * Hooks and auto-sync go into the global config.toml, the only place Kimi Code runs hooks
+ * from, and only with consent. They fire in every project; the runner and the auto-sync
+ * command act only for sessions inside this repo. `watched`: the secret globs, since
+ * local.toml lists files one by one where an exception applies.
+ */
+function globalHooks(
+  ctx: AdapterContext,
+  operations: Operation[],
+  warnings: string[],
+  watched: string[],
+): Plan["globalSkipped"] {
+  const file = configFile();
+  const hooks = ctx.contents.flatMap((c) => c.hooks);
+  const items = [
+    ...hooks.map((h) => `hook ${h.name} (${h.layer}): on ${h.event} runs ${h.command}`),
+    ...(ctx.autoSync ? [`auto-sync: sync this repo when a ${NAME} session starts in it`] : []),
+  ];
+  if (items.length === 0) return undefined;
+  if (!ctx.allowGlobal) {
+    warnings.push(
+      `${plural(items.length, "item")} skipped: ${NAME} runs hooks only from ${file}; install with --allow-global to write them there`,
+    );
+    return { file, items };
+  }
+  if (!existsSync(home())) {
+    warnings.push(`Hooks skipped: ${NAME} is not set up here (${home()} is missing)`);
+    return undefined;
+  }
+  for (const hook of hooks) {
+    const spec = {
+      event: hook.event,
+      layer: hook.layer,
+      ...(hook.match !== undefined && { match: hook.match }),
+      command: hook.command,
+    };
+    // Kimi Code tests a matcher as an unanchored regex against the tool name.
+    const match =
+      hook.event === "after-edit" ? EDIT_TOOLS : hook.event === "before-tool" ? hook.match : "";
+    operations.push({
+      kind: "merge-json-item",
+      path: file,
+      key: ["hooks"],
+      id: `${hook.layer}:${hook.name}`,
+      value: {
+        event: EVENTS[hook.event],
+        ...(match && { matcher: `^(?:${match})$` }),
+        command: globalRunnerCommand("kimi", ctx.root, spec),
+        timeout: 60,
+      },
+      approval: approvalId("hook", hook.layer, hook.name),
+    });
+  }
+  if (hooks.length > 0) {
+    operations.push({
+      kind: "write",
+      path: hookRunnerPath("kimi"),
+      content: HOOK_RUNNER,
+      readonly: true,
+    });
+  }
+  if (ctx.autoSync) {
+    operations.push(...autosyncFiles("kimi", ctx.root, ctx.autoSync.cli, watched), {
+      kind: "merge-json-item",
+      path: file,
+      key: ["hooks"],
+      id: AUTOSYNC_ID,
+      value: {
+        event: "SessionStart",
+        command: globalAutosyncCommand("kimi", ctx.root),
+        timeout: 60,
+      },
+    });
+  }
+  warnings.push(`Hooks in ${file} fire in every ${NAME} session; they act only in this repo`);
+  return undefined;
+}
+
 function plan(ctx: AdapterContext) {
   // Kimi Code reads `.agents/agents` and `.agents/skills` only at the repo root.
   const nested = ctx.contents.filter((c) => c.meta.path !== ".");
@@ -66,8 +158,12 @@ function plan(ctx: AdapterContext) {
   if (rules.length > 0) {
     operations.push({ kind: "write", path: RULES, content: instructions(rules), readonly: true });
   }
+  const linked = new Set<string>();
   for (const content of nested) {
     for (const skill of content.skills) {
+      // validate allows the same skill in two layers only when identical: link it once.
+      if (linked.has(skill.name)) continue;
+      linked.add(skill.name);
       operations.push({
         kind: "symlink",
         path: `.kimi-code/skills/${skill.name}`,
@@ -103,9 +199,6 @@ function plan(ctx: AdapterContext) {
         );
       }
     }
-    for (const hook of content.hooks) {
-      warnings.push(`Hook "${hook.name}" is skipped: ${GLOBAL_HOOKS}`);
-    }
     for (const plugin of content.plugins) {
       if (plugin.agent !== "kimi") continue;
       warnings.push(`Plugin "${plugin.name}" is skipped: ${NAME} plugins are not supported yet`);
@@ -139,9 +232,7 @@ function plan(ctx: AdapterContext) {
       `${NAME}: ${glob} is enforced per file because of an exception; run agents-setup sync after adding such a file`,
     );
   }
-  if (ctx.autoSync) {
-    warnings.push(`Auto-sync is skipped: ${GLOBAL_HOOKS}; run agents-setup sync after a pull`);
-  }
+  const globalSkipped = globalHooks(ctx, operations, warnings, secrets.deny);
   warnings.push(
     `${NAME} reads .kimi-code/mcp.json and local.toml only in a trusted project: accept the trust prompt once`,
   );
@@ -154,7 +245,13 @@ function plan(ctx: AdapterContext) {
     operations,
     approvals: usedApprovals(ctx.approvals, operations),
     warnings,
+    ...(globalSkipped && { globalSkipped }),
   };
 }
 
-export const kimi: Adapter = { id: "kimi", name: NAME, plan };
+export const kimi: Adapter = {
+  id: "kimi",
+  name: NAME,
+  plan,
+  externalFiles: () => [configFile()],
+};

@@ -110,10 +110,10 @@ npx agents-setup uninstall         # remove exactly what was written
 
 `--dry-run` shows what would change; `--yes` approves everything in the plan.
 
-Every supported agent syncs on its own (Hermes Agent only with your consent). At session
-start a script asks git whether any `AGENTS.md` or `.agents/` file changed, which takes
-milliseconds and needs neither Node nor the network, and runs `sync` only then. Turn it
-off with `install --no-auto-sync`.
+Every supported agent syncs on its own (Hermes Agent and Kimi Code only with your consent).
+At session start a script asks git whether any `AGENTS.md` or `.agents/` file changed,
+which takes milliseconds and needs neither Node nor the network, and runs `sync` only then.
+Turn it off with `install --no-auto-sync`.
 
 > [!TIP]
 > npm has 1.1.0. Versions 1.2 to 1.4 are git tags only: to try 1.4, clone the `v1.4.0` tag, run
@@ -195,16 +195,15 @@ source. agents-setup makes different choices:
 | [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
 | [Antigravity](docs/agents/antigravity.md) | ✓             | native | native    | ✓            | ✓            | none    | ✓            | partial      |
 | [grok](docs/agents/grok.md)               | ✓             | ✓      | ✓         | ✓            | ✓            | none    | ✓            | partial      |
-| [Kimi Code](docs/agents/kimi.md)          | ✓             | native | native    | ✓            | none         | none    | none         | partial      |
+| [Kimi Code](docs/agents/kimi.md)          | ✓             | native | native    | ✓            | with consent | none    | with consent | partial      |
 
 - **native**: the agent reads `.agents/skills/` (or `.agents/agents/`) itself, nothing is
   written.
-- **with consent**: Hermes keeps these only in its global config, so they are written there
-  only if you allow it.
+- **with consent**: Hermes and Kimi Code keep these only in their global config, so they
+  are written there only if you allow it.
 - **Secret files**: how firmly the agent keeps `.env` files and keys away; see
   [docs/security.md](docs/security.md#secret-files).
 - grok is the terminal agent of Grok Build; the Grok Build row covers its editor.
-- Kimi Code runs hooks only from its global config, so it gets no hooks or auto-sync.
 - Any other agent can follow the skill by hand in
   [agent mode](docs/agent-mode.md#agents-without-an-adapter).
 

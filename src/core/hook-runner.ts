@@ -16,7 +16,7 @@ export interface HookSpec {
    * Cursor reads a decision from every permission hook and blocks on anything else; Copilot
    * denies on exit 2 and passes `toolArgs`; grok reads `{decision: "deny"}` and names its read
    * path `target_file`.
-   * Unset: Claude Code, Codex and Hermes shapes.
+   * Unset: Claude Code, Codex, Hermes and Kimi Code shapes.
    */
   format?: "cursor" | "copilot" | "antigravity" | "grok";
 }
@@ -161,7 +161,7 @@ if (spec.event === "deny-read") {
   process.stdout.write(JSON.stringify(decision));
   process.exit(0);
 }
-// A global hook (Hermes) fires in every project: act only for sessions inside this repo.
+// A global hook (Hermes, Kimi Code) fires in every project: act only for sessions inside this repo.
 if (outside(relative(real(root), real(cwd)))) allow(0);
 if (gravity && spec.event === "before-tool") {
   // Exit 2 blocks in the neutral format; here it becomes a printed deny, other failures pass.
@@ -199,7 +199,7 @@ if (spec.event !== "after-edit") {
 }
 if (!data) process.exit(0);
 
-// Edited files: file_path (Claude Code; top level for Cursor), path (Hermes), or the patch
+// Edited files: file_path (Claude Code; top level for Cursor), path (Hermes, Kimi), or the patch
 // text (Codex, Hermes).
 const one = [tool.file_path, tool.path, data.file_path].find((p) => typeof p === "string");
 const patch = typeof tool.command === "string" ? tool.command : tool.patch;
@@ -249,6 +249,17 @@ export function nodeCommand(root: string, script: string, arg?: unknown): string
   if (!/[$`%]/.test(path)) return `node "${path}"${encoded}`;
   const b64 = Buffer.from(path).toString("base64url");
   return `node -e "p=Buffer.from('${b64}','base64url').toString();process.argv.splice(1,0,p);import(require('url').pathToFileURL(p))"${encoded}`;
+}
+
+/**
+ * The command a hook in an agent's global config runs (Hermes, Kimi Code). The runner path is
+ * absolute, the command passes once the repo is gone, and the runner exits at once for
+ * sessions outside this repo. Hermes splits it without a shell, so it is one `sh -c`.
+ */
+export function globalRunnerCommand(agent: AgentId, root: string, spec: HookSpec): string {
+  if (onWindows()) return nodeCommand(root, hookRunnerPath(agent), spec);
+  const runner = `${root}/${hookRunnerPath(agent)}`;
+  return `sh -c ${shellQuote('[ -f "$0" ] && exec node "$0" "$1"; exit 0')} ${shellQuote(runner)} ${shellQuote(JSON.stringify(spec))}`;
 }
 
 /**
