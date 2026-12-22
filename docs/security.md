@@ -50,8 +50,8 @@ them depends on the agent, and `install` and `status` say it for each one:
 
 | Agent       | How                                     | Reading them   |
 | ----------- | --------------------------------------- | -------------- |
-| Claude Code | `Read(...)` rules in `permissions.deny` | blocked        |
-| Codex       | a permission profile with deny globs    | blocked        |
+| Claude Code | `Read(...)` deny rules and a shell hook | blocked        |
+| Codex       | a permission profile and a shell hook   | blocked        |
 | OpenCode    | `permission.read` rules, not the shell  | partly blocked |
 | Hermes      | a `read_file` hook and `approvals.deny` | partly blocked |
 | Grok Build  | a `beforeReadFile` hook                 | partly blocked |
@@ -60,9 +60,13 @@ them depends on the agent, and `install` and `status` say it for each one:
 | grok        | a `PreToolUse` hook on every tool       | partly blocked |
 | Kimi Code   | `Read(...)` deny rules in `local.toml`  | partly blocked |
 
-- **blocked**: the agent's own tools refuse to read the file. In Claude Code, shell commands
-  are checked as far as Claude Code can parse them; a script that reads the file itself can
-  still get through.
+- **blocked**: the agent's own tools refuse to read the file. In Claude Code, a `PreToolUse`
+  hook also refuses shell commands that would print it, which the deny rules miss:
+  `bash -c "cat .env"`, `source .env`, `python3 -c "open('.env')"`, `rg --no-ignore`,
+  `/usr/bin/grep -r` and `docker compose config`. The hook needs Node on the `PATH`. It
+  matches known commands, so a script that reads the file itself, or a copy under another
+  name, can still get through. Codex blocks the file in its sandbox, and the same hook covers
+  the flags that turn its profile off, see [Codex](agents/codex.md#limits).
 - **partly blocked**: some tools refuse, others can still read.
 - **not blocked**: the agent could keep the rules, but they were not installed; a warning says
   why, for example a config of your own or no consent for Hermes.

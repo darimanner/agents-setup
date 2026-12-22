@@ -4,18 +4,34 @@ import { hookRunnerPath } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
 import { claudePath, itPosix, makeRepo, planWith } from "./helpers.js";
 
+const isGuard = (op: Operation) =>
+  op.kind === "merge-json-item" && op.id === "agents-setup:deny-shell";
 const isDeny = (op: Operation) => op.kind === "merge-json-item" && op.key[0] === "permissions";
 
 /** The plan without the built-in secret-file rules, which every plan has. */
 const planFor = (files: Record<string, string>) => {
   const plan = planWith(claudeCode, files);
-  return { ...plan, operations: plan.operations.filter((op) => !isDeny(op)) };
+  return { ...plan, operations: plan.operations.filter((op) => !isDeny(op) && !isGuard(op)) };
 };
 
 const find = (ops: Operation[], path: string) => ops.filter((op) => op.path === path);
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: x\n---\n`;
 
 describe("claude code adapter", () => {
+  it("guards shell commands with the runner, unless nothing is denied", () => {
+    const guarded = planWith(claudeCode, {}).operations;
+    expect(guarded.find(isGuard)).toMatchObject({
+      key: ["hooks", "PreToolUse"],
+      value: { matcher: "Bash" },
+    });
+    expect(find(guarded, hookRunnerPath("claude-code"))).toHaveLength(1);
+    const open = planWith(claudeCode, {
+      ".agents/permissions.yaml": "defaults: false\n",
+    }).operations;
+    expect(open.some(isGuard)).toBe(false);
+    expect(find(open, hookRunnerPath("claude-code"))).toHaveLength(0);
+  });
+
   it("copies rules read-only, prefixing nested paths", () => {
     const { operations } = planFor({
       ".agents/rules/general.md": "- Be clear.\n",
@@ -122,7 +138,7 @@ describe("claude code adapter", () => {
       ".agents/plugins.yaml":
         "plugins:\n  claude-code:\n    - name: superpowers\n      marketplace: claude-plugins-official\n    - name: tool\n      marketplace: acme\n      source: acme/claude-plugins\n    - name: lost\n      marketplace: other\n  opencode:\n    - name: x\n",
     });
-    const keys = operations.map((op) => op.kind === "merge-json" && op.key.join(" "));
+    const keys = operations.flatMap((op) => (op.kind === "merge-json" ? [op.key.join(" ")] : []));
     expect(keys).toEqual([
       "enabledPlugins superpowers@claude-plugins-official",
       "enabledPlugins tool@acme",

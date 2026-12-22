@@ -366,7 +366,7 @@ describe("auto-sync", () => {
     expect((await exec(root, ["sync"])).code).toBe(0);
     expect(existsSync(join(root, script))).toBe(false);
     expect(json(root, ".agents/.state/claude-code.json").autoSync).toBe(false);
-    expect(json(root, ".claude/settings.local.json").hooks).toBeUndefined();
+    expect(json(root, ".claude/settings.local.json").hooks).not.toHaveProperty("SessionStart");
   });
 });
 

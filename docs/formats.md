@@ -146,6 +146,17 @@ servers:
     env: { DATABASE_URL: "${DATABASE_URL}" }
 ```
 
+Servers start in the folder the agent starts in. One that must run elsewhere, such as
+`shadcn`, which needs the folder of its `components.json`, changes folder itself:
+
+```yaml
+servers:
+  shadcn-web:
+    transport: stdio
+    command: sh
+    args: [-c, "cd frontend/web && exec npx shadcn@4.24.1 mcp"]
+```
+
 Secrets are only allowed as `${VAR}` references, resolved from each developer's
 environment. `validate` checks `url`, `headers`, `command`, `args` and `env`:
 

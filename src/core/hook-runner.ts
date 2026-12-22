@@ -1,15 +1,19 @@
 import { globToRegExp } from "./glob.js";
+import type { RuleSet } from "./permissions.js";
+import { shellDenial } from "./shell-guard.js";
 import type { AgentId, Hook } from "./types.js";
 
 /** One copy per agent, so uninstalling one agent never removes another agent's runner. */
 export const hookRunnerPath = (agent: AgentId) => `.agents/.state/bin/hook-${agent}.mjs`;
+
+export const SHELL_GUARD_ID = "agents-setup:deny-shell";
 
 export interface HookSpec {
   event: string;
   layer: string;
   match?: string;
   command?: string;
-  /** `deny-read` only: repo-relative globs, as in a `RuleSet`. */
+  /** `deny-read` and `deny-shell` only: repo-relative globs, as in a `RuleSet`. */
   deny?: string[];
   allow?: string[];
   /**
@@ -64,6 +68,8 @@ if (gravity && (specError !== undefined || spec.event === "deny-read" || spec.ev
 if (specError !== undefined) denyGravity(FAILED);
 
 ${globToRegExp.toString()}
+
+${shellDenial.toString()}
 
 let input = "";
 try {
@@ -134,13 +140,38 @@ const allow = (code) => {
 // Hermes reads a block decision from stdout; the exit code stays 0. Decided by the file, not
 // the session folder, so a session started elsewhere cannot read this repo's secrets either.
 // Both the path as given and its target count, so a link to a secret outside stays closed.
+const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
+// A shell command that would print a secret file. Exit 2 blocks and shows stderr to the agent.
+if (spec.event === "deny-shell") {
+  const deny = (reason) => {
+    process.stderr.write("agents-setup: " + reason + "\n");
+    process.exit(2);
+  };
+  process.on("uncaughtException", () => deny(FAILED));
+  const secretPath = (path) => {
+    const rel = relative(root, resolve(cwd, path)).split(sep).join("/");
+    return !outside(rel) && hit(rel, spec.deny) && !hit(rel, spec.allow);
+  };
+  // shortcut: a pattern such as .env* counts when it matches one of these names; list the
+  // folder instead if other names matter.
+  const samples = [".env", ".env.local", "prod.env", "server.pem", "server.key"];
+  const isSecret = (path) => {
+    const name = basename(path);
+    if (!/[*?{]/.test(name)) return secretPath(path);
+    if (!/[a-z.]/i.test(name)) return false;
+    const pattern = globToRegExp(name);
+    return samples.some((s) => pattern.test(s) && secretPath(resolve(cwd, dirname(path), s)));
+  };
+  const reason = typeof tool.command === "string" && shellDenial(tool.command, isSecret);
+  if (reason) deny(reason);
+  process.exit(0);
+}
 if (spec.event === "deny-read") {
   // A tool call this runner cannot read must not pass as an ordinary one.
   if (gravity && !(data && typeof data.toolCall === "object" && data.toolCall)) denyGravity(FAILED);
   const candidates = gravity || grok || copilot
     ? argPaths
     : [cursor ? data && data.file_path : (tool.path ?? tool.file_path)];
-  const hit = (rel, globs) => (globs || []).some((g) => globToRegExp(g).test(rel));
   const found = candidates.flatMap((path) => {
     if (typeof path !== "string") return [];
     const given = [relative(root, resolve(cwd, path)), relative(real(root), resolve(real(cwd), path))];
@@ -278,6 +309,18 @@ export function runnerCommand(
   // Without node the hook lets the action through, as without the runner; Copilot would
   // otherwise deny every tool call on the shell's exit 127.
   return `r=$(git -C "${projectDir}" rev-parse --show-toplevel 2>/dev/null) && f="$r/${hookRunnerPath(agent)}" && [ -f "$f" ] && command -v node >/dev/null && exec node "$f" ${shellQuote(JSON.stringify(spec))}; ${fallback}exit 0`;
+}
+
+/** The `PreToolUse` entry that refuses shell commands which would print a secret file. */
+export function shellGuardEntry(
+  agent: AgentId,
+  projectDir: string,
+  rules: RuleSet,
+  root: string,
+): Record<string, unknown> {
+  const spec: HookSpec = { event: "deny-shell", layer: ".", ...rules };
+  const command = runnerCommand(agent, projectDir, spec, root);
+  return { matcher: "Bash", hooks: [{ type: "command", command, timeout: 10 }] };
 }
 
 /**
