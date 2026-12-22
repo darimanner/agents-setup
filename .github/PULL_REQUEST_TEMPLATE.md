@@ -1,3 +1,5 @@
+<!-- Open the pull request into `dev`, not `main`. See CONTRIBUTING.md. -->
+
 ## Summary
 
 <!-- What does this change, and why? -->
