@@ -57,7 +57,8 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
 - **1.5.1**: npm releases come from CI through trusted publishing, staged until a maintainer approves
   them with 2FA. The README says Windows is not checked live.
 - **2.0**: Node 24 or later; the old `cursor` agent id is gone in favor of `grok-build`; the
-  skill lists every adapter; the README shows what each agent gets from the same layers.
+  skill lists every adapter; `install` and `status` say in plain words whether secret files are
+  blocked; the README shows a recording and what each agent gets from the same layers.
 
 ## Next
 
