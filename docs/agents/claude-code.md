@@ -46,6 +46,10 @@ update in the next session.
   allow, so a glob that covers an exception, such as `**/.env.*` next to `.env.example`, is
   written as one rule per existing file; run `sync` after adding such a file (checked with
   Claude Code 2.1.334).
+- Deny rules do not see every shell command that prints a file: with them alone, Claude Code
+  2.1.353 ran `bash -c "cat .env"`, `source .env`, `python3 -c`, `rg --no-ignore` and
+  `docker compose config`. A `PreToolUse` hook on `Bash` refuses those; it installs without
+  approval, like the deny rules, since it runs only the agents-setup runner.
 - MCP servers go to the root `.mcp.json`, for every selected scope. Claude Code reads a
   folder's `.mcp.json` only when it starts in that folder or below, and a session started
   at the root never loads one from a sub-folder, even after it works there (checked with

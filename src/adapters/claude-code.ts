@@ -2,7 +2,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { AUTOSYNC_ID, autosyncEntry, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
-import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
+import {
+  HOOK_RUNNER,
+  hookEntry,
+  hookRunnerPath,
+  SHELL_GUARD_ID,
+  shellGuardEntry,
+} from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
 import { expandForExceptions, hasGlobChars, ruleSet } from "../core/permissions.js";
 import { usedApprovals } from "../core/plan.js";
@@ -178,7 +184,17 @@ function plan(ctx: AdapterContext) {
       value: autosyncEntry("claude-code", "$CLAUDE_PROJECT_DIR", ctx.root),
     });
   }
-  if (ctx.contents.some((c) => c.hooks.length > 0)) {
+  // The deny rules above miss commands such as `bash -c "cat .env"` or `docker compose config`.
+  if (rules.deny.length > 0) {
+    operations.push({
+      kind: "merge-json-item",
+      path: SETTINGS,
+      key: ["hooks", "PreToolUse"],
+      id: SHELL_GUARD_ID,
+      value: shellGuardEntry("claude-code", "$CLAUDE_PROJECT_DIR", rules, ctx.root),
+    });
+  }
+  if (rules.deny.length > 0 || ctx.contents.some((c) => c.hooks.length > 0)) {
     operations.push({
       kind: "write",
       path: hookRunnerPath("claude-code"),

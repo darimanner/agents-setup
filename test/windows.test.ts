@@ -61,7 +61,8 @@ describe("Windows hook commands", () => {
     const settings = claude.operations.flatMap((op) =>
       op.kind === "merge-json-item" && op.key[0] === "hooks" ? [op.value] : [],
     );
-    expect(settings).toHaveLength(2);
+    // The hook, auto-sync and the shell guard.
+    expect(settings).toHaveLength(3);
     for (const value of settings) {
       const command = (value as { hooks: { command: string }[] }).hooks[0]?.command;
       const posix = root.replaceAll("\\", "/");
