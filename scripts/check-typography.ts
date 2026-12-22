@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fails when files contain typography the project bans: long dashes, curly quotes, the
-// ellipsis character, minus sign and non-breaking or thin spaces. Usage: check-typography.mjs <files...>
+// ellipsis character, minus sign and non-breaking or thin spaces. Usage: check-typography.ts <files...>
 import { readFileSync } from "node:fs";
 
 // Code points, not literal characters, so this file passes its own check.
@@ -23,7 +23,7 @@ const BANNED = new Map([
 
 let failed = false;
 for (const file of process.argv.slice(2)) {
-  let text;
+  let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch {
@@ -33,7 +33,7 @@ for (const file of process.argv.slice(2)) {
   if (text.includes("\0")) continue;
   text.split("\n").forEach((line, index) => {
     for (const char of line) {
-      const code = char.codePointAt(0);
+      const code = char.codePointAt(0) as number;
       if (!BANNED.has(code)) continue;
       failed = true;
       const hex = code.toString(16).toUpperCase().padStart(4, "0");

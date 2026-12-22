@@ -33,7 +33,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: git ls-files -z | xargs -0 node scripts/check-typography.mjs
+      - run: git ls-files -z | xargs -0 node scripts/check-typography.ts
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
