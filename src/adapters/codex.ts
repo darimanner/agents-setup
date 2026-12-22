@@ -5,7 +5,13 @@ import { parse as parseToml } from "smol-toml";
 import { AUTOSYNC_ID, autosyncEntry, autosyncFiles } from "../core/autosync.js";
 import { approvalId } from "../core/fingerprint.js";
 import { isRecord } from "../core/formats/common.js";
-import { HOOK_RUNNER, hookEntry, hookRunnerPath } from "../core/hook-runner.js";
+import {
+  HOOK_RUNNER,
+  hookEntry,
+  hookRunnerPath,
+  SHELL_GUARD_ID,
+  shellGuardEntry,
+} from "../core/hook-runner.js";
 import { layerPrefix, rootPaths } from "../core/load.js";
 import { expandForExceptions, ruleSet } from "../core/permissions.js";
 import { type Operation, usedApprovals } from "../core/plan.js";
@@ -202,17 +208,17 @@ function plan(ctx: AdapterContext) {
     }
   }
 
-  const rules = ctx.contents.flatMap((c) => c.rules);
-  if (rules.length > 0 && user.developer_instructions !== undefined) {
+  const ruleFiles = ctx.contents.flatMap((c) => c.rules);
+  if (ruleFiles.length > 0 && user.developer_instructions !== undefined) {
     warnings.push(
       "Rules skipped: your Codex config sets developer_instructions, which a project value would hide",
     );
-  } else if (rules.length > 0) {
+  } else if (ruleFiles.length > 0) {
     operations.push({
       kind: "merge-json",
       path: CONFIG,
       key: ["developer_instructions"],
-      value: instructions(rules),
+      value: instructions(ruleFiles),
     });
   }
 
@@ -269,6 +275,19 @@ function plan(ctx: AdapterContext) {
   const secrets = blocked ? undefined : permissionOps(ctx, warnings);
   if (blocked) warnings.push(`Codex: ${blocked}, so secret files are not denied there`);
   else if (secrets) operations.push(...secrets.ops);
+
+  // Codex drops the profile under --sandbox, --approve-for-me and the bypass flag; hooks still run.
+  const secretRules = ruleSet(ctx.contents);
+  if (secretRules.deny.length > 0) {
+    hooks++;
+    operations.push({
+      kind: "merge-json-item",
+      path: CONFIG,
+      key: ["hooks", "PreToolUse"],
+      id: SHELL_GUARD_ID,
+      value: shellGuardEntry("codex", ".", secretRules, ctx.root),
+    });
+  }
 
   if (ctx.autoSync) {
     const watched = secrets?.expanded ?? [];

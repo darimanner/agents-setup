@@ -180,6 +180,33 @@ describe.skipIf(windows)("hook runner", () => {
     expect(read(join(root, ".env"), tmpdir()).stdout).toContain('"block"');
   });
 
+  it("blocks shell commands that print secret files of this repo", () => {
+    const root = setup({ "api/x": "" });
+    const spec: HookSpec = {
+      event: "deny-shell",
+      layer: ".",
+      deny: ["**/.env", "**/.env.*", "**/*.pem"],
+      allow: ["**/.env.example"],
+    };
+    const bash = (command: string, cwd = root) =>
+      runHook(root, spec, JSON.stringify({ cwd, tool_name: "Bash", tool_input: { command } }));
+
+    const blocked = bash('bash -c "cat .env"');
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toBe(
+      "agents-setup: .env is a secret file; ask the user to add an exception\n",
+    );
+    expect(bash("cat ../.env", join(root, "api")).status).toBe(2);
+    expect(bash("cat .env*").status).toBe(2);
+    expect(bash("cat api/{.env,x}").status).toBe(2);
+    expect(bash("cat api/*.pem").status).toBe(2);
+    expect(bash("cat .env.example").status).toBe(0);
+    expect(bash("cat *").status).toBe(0);
+    expect(bash("cat src/*.ts").status).toBe(0);
+    expect(bash("cat /elsewhere/.env").status).toBe(0);
+    expect(runHook(root, spec, "not json").status).toBe(0);
+  });
+
   it("answers Cursor's beforeReadFile with a decision either way", () => {
     const runner = hookRunnerPath("grok-build");
     const root = setup({}, runner);

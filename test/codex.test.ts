@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { codex } from "../src/adapters/codex.js";
-import { hookRunnerPath } from "../src/core/hook-runner.js";
+import { hookRunnerPath, SHELL_GUARD_ID } from "../src/core/hook-runner.js";
 import type { Operation } from "../src/core/plan.js";
 import { itPosix, makeRepo, planWith } from "./helpers.js";
 
@@ -15,7 +15,8 @@ const isPermission = (op: Operation) =>
 
 /** The plan without the built-in secret-file rules, which every plan has. */
 const planFor = (files: Record<string, string>, root?: string) => {
-  const plan = planWith(codex, files, root);
+  const open = { ".agents/permissions.yaml": "defaults: false\n", ...files };
+  const plan = planWith(codex, open, root);
   return { ...plan, operations: plan.operations.filter((op) => !isPermission(op)) };
 };
 const value = (ops: Operation[], key: string) =>
@@ -144,6 +145,20 @@ describe("codex adapter", () => {
 });
 
 describe("codex secret files", () => {
+  it("guards shell commands with a hook, unless nothing is denied", () => {
+    const guard = (files: Record<string, string>) =>
+      planWith(codex, files).operations.filter(
+        (op) =>
+          (op.kind === "merge-json-item" && op.id === SHELL_GUARD_ID) ||
+          op.path === hookRunnerPath("codex"),
+      );
+    expect(guard({})).toMatchObject([
+      { path: CONFIG, key: ["hooks", "PreToolUse"], value: { matcher: "Bash" } },
+      { kind: "write" },
+    ]);
+    expect(guard({ ".agents/permissions.yaml": "defaults: false\n" })).toEqual([]);
+  });
+
   const PROFILE = ["permissions", "agents-setup"];
   const denied = (ops: Operation[]) =>
     ops.flatMap((op) =>

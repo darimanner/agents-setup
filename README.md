@@ -62,6 +62,10 @@ A frontend developer installs only what applies to them:
 npx agents-setup install --agent claude-code --scope frontend
 ```
 
+`pnpm dlx agents-setup` and `bunx agents-setup` work the same way. Node 24 or later is needed
+either way, since the hooks run on it. The `agents-setup` package on PyPI is another project,
+so do not use `uvx agents-setup`.
+
 ![Terminal recording: install asks before connecting the MCP server and leaves it waiting, approve adds it, and git status stays clean](docs/demo/demo.gif)
 
 The backend hook is left out, the MCP server waits until they approve it, and none of the
