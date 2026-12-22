@@ -10,23 +10,8 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { run } from "../src/cli.js";
 import { sha256, stableStringify } from "../src/core/stable.js";
-import { makeRepo, writeFiles } from "./helpers.js";
-
-async function exec(cwd: string, ...argv: string[]) {
-  const out = { stdout: "", stderr: "" };
-  const io = {
-    stdout: (s: string) => {
-      out.stdout += s;
-    },
-    stderr: (s: string) => {
-      out.stderr += s;
-    },
-  };
-  const code = await run(argv, io, cwd);
-  return { code, ...out };
-}
+import { exec, makeRepo, writeFiles } from "./helpers.js";
 
 const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 const manifest = (root: string) => parse(read(root, ".agents/manifest.yaml"));
