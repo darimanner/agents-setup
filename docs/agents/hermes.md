@@ -89,6 +89,6 @@ into an existing `approvals:` block, and `uninstall` restores the file byte for 
   `on_session_open` fires earlier, but Hermes delivers it in the gateway, which may run
   from another folder. Without `node` the sync falls back to a note asking you to run
   `agents-setup sync`, which Hermes does not show.
-- Secret files are `partial`: `search_files`, `execute_code` scripts and shell commands
+- Secret files are partly blocked: `search_files`, `execute_code` scripts and shell commands
   that build a path (`cat $(ls)`, a script) can still read them. Without consent nothing is
-  installed and `status` says `none`.
+  installed and `status` says `not blocked`.

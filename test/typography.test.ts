@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const script = fileURLToPath(new URL("../scripts/check-typography.mjs", import.meta.url));
+const script = fileURLToPath(new URL("../scripts/check-typography.ts", import.meta.url));
 // Built from code points so this test file passes the check it tests.
 const char = (code: number) => String.fromCodePoint(code);
 
@@ -28,5 +28,9 @@ describe("check-typography", () => {
 
   it.each([0x201c, 0x2019, 0x2026, 0x00a0, 0x2212])("fails on code point %d", (code) => {
     expect(check(`x${char(code)}y\n`).status).toBe(1);
+  });
+
+  it("skips a binary file", () => {
+    expect(check(`GIF89a\0${char(0x00a0)}`).status).toBe(0);
   });
 });

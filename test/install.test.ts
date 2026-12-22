@@ -233,16 +233,18 @@ describe("secret files", () => {
   it("says how well each agent keeps them, in install and status", async () => {
     const root = makeRepo(REPO);
     const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);
-    expect(install.stdout).toContain("  secret files: hard\n");
+    expect(install.stdout).toContain("  .env files and keys: blocked\n");
     const status = await exec(root, ["status"]);
-    expect(status.stdout).toContain("claude-code: scopes ., up to date, secret files: hard\n");
+    expect(status.stdout).toContain(
+      "claude-code: scopes ., up to date, .env files and keys: blocked\n",
+    );
   });
 
   it("denies secret files while an MCP server in the same settings waits for approval", async () => {
     const root = makeRepo(REPO);
     const install = await exec(root, ["install", "--agent", "claude-code"]);
     expect(install.stdout).toContain("waiting for approval:");
-    expect(install.stdout).toContain("  secret files: hard\n");
+    expect(install.stdout).toContain("  .env files and keys: blocked\n");
     expect(json(root, ".claude/settings.local.json").permissions.deny).toContain(
       `Read(/${claudePath(root)}/**/.env)`,
     );
@@ -251,7 +253,7 @@ describe("secret files", () => {
   it("reports no protection when the settings file cannot be changed", async () => {
     const root = makeRepo({ ...REPO, ".claude/settings.local.json": "{ not json\n" });
     const install = await exec(root, ["install", "--agent", "claude-code", "--yes"]);
-    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain("  .env files and keys: not blocked\n");
     expect(install.stdout).toContain(
       "warning: .claude/settings.local.json could not be changed, so secret files are not denied",
     );
@@ -270,7 +272,9 @@ describe("secret files", () => {
     expect(check.code).toBe(1);
     expect(check.stdout).toContain("out of date");
     await exec(root, ["sync"]);
-    expect((await exec(root, ["status"])).stdout).toContain("up to date, secret files: hard");
+    expect((await exec(root, ["status"])).stdout).toContain(
+      "up to date, .env files and keys: blocked",
+    );
   });
 
   it("keeps the personal permissions file of any layer out of git", async () => {
@@ -353,6 +357,14 @@ describe("approve", () => {
     expect((await exec(root, ["approve", "--yes"])).code).toBe(0);
     expect(existsSync(join(root, ".mcp.json"))).toBe(true);
     expect((await exec(root, ["approve", "--list"])).stdout).toBe("Nothing waits for approval.\n");
+  });
+
+  it("asks about a single item in the singular", async () => {
+    const root = makeRepo(REPO);
+    await exec(root, ["install", "--agent", "claude-code"]);
+    const result = await exec(root, ["approve"], ["n"]);
+    expect(result.stdout).toContain("Approve 1 item for claude-code? [y/N]");
+    expect(existsSync(join(root, ".mcp.json"))).toBe(false);
   });
 });
 
@@ -475,7 +487,7 @@ describe("install for hermes", () => {
     expect(text).toContain("on_session_end:");
     expect(text).toContain("pre_tool_call:");
     expect(text).toMatch(/approvals:\n\s+deny:\n/);
-    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain("  .env files and keys: partly blocked\n");
     expect(json(root, ".agents/.state/hermes.json").allowGlobal).toBe(true);
 
     expect((await exec(root, ["uninstall", "--agent", "hermes"])).code).toBe(0);
@@ -486,7 +498,7 @@ describe("install for hermes", () => {
     hermesHome();
     const root = makeRepo(REPO);
     const install = await exec(root, ["install", "--agent", "hermes", "--allow-global"]);
-    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain("  .env files and keys: not blocked\n");
     expect(install.stdout).toContain(
       "warning: the secret-file rules wait for approval, so secret files are not denied yet",
     );
@@ -537,13 +549,15 @@ describe("install for codex", () => {
     const mine = '# mine\nmodel = "o3"\n';
     const root = makeRepo({ ...REPO, ".codex/config.toml": mine });
     const install = await exec(root, ["install", "--agent", "codex", "--yes"]);
-    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain("  .env files and keys: not blocked\n");
     expect(install.stdout).toContain(
       "warning: .codex/config.toml was skipped, so secret files are not denied",
     );
     expect(readFileSync(join(root, ".codex/config.toml"), "utf8")).toBe(mine);
     const status = await exec(root, ["status"]);
-    expect(status.stdout).toContain("codex: scopes ., up to date, secret files: none\n");
+    expect(status.stdout).toContain(
+      "codex: scopes ., up to date, .env files and keys: not blocked\n",
+    );
   });
 });
 
@@ -593,7 +607,7 @@ describe("grok-build", () => {
     const root = makeRepo(REPO);
     const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
     expect(install.code).toBe(0);
-    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain("  .env files and keys: partly blocked\n");
     const hooks = json(root, ".cursor/hooks.json");
     expect(hooks.version).toBe(1);
     expect(hooks.hooks.beforeReadFile).toHaveLength(1);
@@ -650,7 +664,7 @@ describe("grok-build", () => {
     const mine = '{ "version": 1, "hooks": { "stop": [{ "command": "./mine.sh" }] } }\n';
     writeFiles(root, { ".cursor/hooks.json": mine });
     const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
-    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain("  .env files and keys: partly blocked\n");
     expect(install.stdout).toContain(" 0 skipped");
     expect(json(root, ".cursor/hooks.json").hooks.beforeReadFile).toHaveLength(1);
     await exec(root, ["uninstall", "--agent", "grok-build"]);
@@ -661,7 +675,7 @@ describe("grok-build", () => {
     const root = makeRepo({ ...REPO, ".cursor/hooks.json": '{ "version": 1, "hooks": {} }\n' });
     execFileSync("git", ["add", ".cursor/hooks.json"], { cwd: root });
     const install = await exec(root, ["install", "--agent", "grok-build", "--yes"]);
-    expect(install.stdout).toContain("  secret files: none\n");
+    expect(install.stdout).toContain("  .env files and keys: not blocked\n");
     expect(install.stdout).toContain(
       "warning: .cursor/hooks.json was skipped, so secret files are not denied",
     );
@@ -679,7 +693,7 @@ describe("copilot", () => {
     });
     const install = await exec(root, ["install", "--agent", "copilot", "--scope", "all", "--yes"]);
     expect(install.code).toBe(0);
-    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain("  .env files and keys: partly blocked\n");
     expect(json(root, HOOKS).version).toBe(1);
     expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
     expect(json(root, HOOKS).hooks.sessionStart).toHaveLength(1);
@@ -715,7 +729,7 @@ describe("copilot", () => {
     const root = makeRepo({ ...REPO, [SETTINGS]: "{}\n", ".github/hooks/team.json": team });
     execFileSync("git", ["add", SETTINGS, ".github/hooks/team.json"], { cwd: root });
     const install = await exec(root, ["install", "--agent", "copilot", "--yes"]);
-    expect(install.stdout).toContain("  secret files: partial\n");
+    expect(install.stdout).toContain("  .env files and keys: partly blocked\n");
     expect(json(root, HOOKS).hooks.preToolUse).toHaveLength(1);
     expect(readFileSync(join(root, ".github/hooks/team.json"), "utf8")).toBe(team);
   });

@@ -58,7 +58,7 @@ created later need no `sync`. A denied read exits with code 2 and tells the agen
 
 ## Limits
 
-- Secret files are `partial`: shell commands, `grep` and MCP tools are not covered, and
+- Secret files are partly blocked: shell commands, `grep` and MCP tools are not covered, and
   no Copilot setting in a repo file can deny reads.
 - A crash of the read hook denies every `view` call (Copilot treats `preToolUse` errors as
   a deny); a timeout, a missing runner or a missing `node` lets reads through.

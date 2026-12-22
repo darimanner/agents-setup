@@ -1,4 +1,5 @@
 import type { Io } from "../io.js";
+import { plural } from "./format.js";
 import {
   approveAll,
   CommandError,
@@ -63,7 +64,8 @@ export async function approveCommand(values: ApproveValues, cwd: string, io: Io)
         );
       }
       for (const item of pending) io.stdout(`  ${describeItem(item)}\n`);
-      if (!(await confirm(io, `Approve these ${pending.length} items for ${agent}?`))) continue;
+      const question = `Approve ${plural(pending.length, "item")} for ${agent}?`;
+      if (!(await confirm(io, question))) continue;
     }
     const report = execute(prepared, {
       approved: approveAll(approved, pending),

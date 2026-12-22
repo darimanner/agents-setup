@@ -54,12 +54,12 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
 
 ## Limits
 
-- Secret files are `partial`: the hook covers the agent's read tool, not the terminal or
+- Secret files are partly blocked: the hook covers the agent's read tool, not the terminal or
   MCP tools. `.cursorignore` is left alone; Cursor already ignores `.gitignore`d files and
   `.env*` by default, and its docs say the file is not a security boundary.
 - agents-setup never writes a file tracked by git. If your team commits
   `.cursor/hooks.json` or `.cursor/mcp.json`, the hooks or MCP servers from the layers are
-  skipped, the CLI says so, and `status` shows `secret files: none`.
+  skipped, the CLI says so, and `status` shows `.env files and keys: not blocked`.
 - Cursor sees the skills of every layer, not only the selected scopes, since it finds
   `.agents/skills/` folders itself.
 - If Claude Code is installed too, its links in `.claude/skills/` are another folder
