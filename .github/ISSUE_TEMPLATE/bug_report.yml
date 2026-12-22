@@ -21,6 +21,11 @@ body:
         - Codex
         - OpenCode
         - Hermes Agent
+        - Grok Build (formerly Cursor)
+        - GitHub Copilot
+        - Antigravity
+        - grok
+        - Kimi Code
         - Other (agent mode)
     validations:
       required: true
@@ -35,6 +40,7 @@ body:
       options:
         - macOS
         - Linux
+        - Windows
         - Other
     validations:
       required: true
