@@ -29,7 +29,7 @@ import {
 } from "../core/types.js";
 import { trackedJsonDiagnostics, validateLayers } from "../core/validate.js";
 import type { Io } from "../io.js";
-import { plural } from "./format.js";
+import { plural, secretFiles } from "./format.js";
 
 /** A failure to report as a message and exit 1, without a stack trace. */
 export class CommandError extends Error {}
@@ -294,7 +294,7 @@ export function printReport(
   for (const path of report.written) io.stdout(`  ${verb}write ${path}\n`);
   for (const path of report.removed) io.stdout(`  ${verb}remove ${path}\n`);
   for (const { path, reason } of report.skipped) io.stdout(`  skip ${path}: ${reason}\n`);
-  if (plan.readProtection) io.stdout(`  secret files: ${plan.readProtection}\n`);
+  if (plan.readProtection) io.stdout(`  ${secretFiles(plan.readProtection)}\n`);
   for (const warning of plan.warnings) io.stdout(`  warning: ${warning}\n`);
   for (const error of report.errors) io.stdout(`  error: ${error}\n`);
   if (report.pending.length > 0) {
