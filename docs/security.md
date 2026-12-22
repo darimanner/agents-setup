@@ -48,25 +48,23 @@ away, so they install without approval; Hermes is the exception, since it needs 
 global deny rules, which wait for approval like other hooks. How firmly an agent keeps
 them depends on the agent, and `install` and `status` say it for each one:
 
-| Agent       | How                                     | Level   |
-| ----------- | --------------------------------------- | ------- |
-| Claude Code | `Read(...)` rules in `permissions.deny` | hard    |
-| Codex       | a permission profile with deny globs    | hard    |
-| OpenCode    | `permission.read` rules, not the shell  | partial |
-| Hermes      | a `read_file` hook and `approvals.deny` | partial |
-| Grok Build  | a `beforeReadFile` hook                 | partial |
-| Copilot     | a `preToolUse` hook on `view`           | partial |
-| Antigravity | a `PreToolUse` hook on file tools       | partial |
-| grok        | a `PreToolUse` hook on every tool       | partial |
-| Kimi Code   | `Read(...)` deny rules in `local.toml`  | partial |
+| Agent       | How                                     | Reading them   |
+| ----------- | --------------------------------------- | -------------- |
+| Claude Code | `Read(...)` rules in `permissions.deny` | blocked        |
+| Codex       | a permission profile with deny globs    | blocked        |
+| OpenCode    | `permission.read` rules, not the shell  | partly blocked |
+| Hermes      | a `read_file` hook and `approvals.deny` | partly blocked |
+| Grok Build  | a `beforeReadFile` hook                 | partly blocked |
+| Copilot     | a `preToolUse` hook on `view`           | partly blocked |
+| Antigravity | a `PreToolUse` hook on file tools       | partly blocked |
+| grok        | a `PreToolUse` hook on every tool       | partly blocked |
+| Kimi Code   | `Read(...)` deny rules in `local.toml`  | partly blocked |
 
-- **hard**: the agent's own tools refuse to read the file. In Claude Code, shell commands
+- **blocked**: the agent's own tools refuse to read the file. In Claude Code, shell commands
   are checked as far as Claude Code can parse them; a script that reads the file itself can
   still get through.
-- **partial**: some tools refuse, others can still read.
-- **advisory**: the agent is told to stay away, but nothing stops it.
-- **unsupported**: nothing in the project can stop it.
-- **none**: the agent could keep the rules, but they were not installed; a warning says
+- **partly blocked**: some tools refuse, others can still read.
+- **not blocked**: the agent could keep the rules, but they were not installed; a warning says
   why, for example a config of your own or no consent for Hermes.
 
 Claude Code and Codex always let a deny win over an allow, so where an exception sits under

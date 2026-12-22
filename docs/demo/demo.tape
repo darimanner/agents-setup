@@ -21,7 +21,7 @@ Set Framerate 30
 Hide
 Type "source docs/demo/setup.sh"
 Enter
-Wait /shop \$/
+Wait /^\$\s*$/
 Show
 Sleep 800ms
 
@@ -35,7 +35,7 @@ Wait /\[y\/N\]/
 Sleep 2500ms
 # Enter keeps the default, no: the server is left waiting.
 Enter
-Wait /shop \$/
+Wait /^\$\s*$/
 Sleep 3500ms
 
 Ctrl+L
@@ -50,7 +50,7 @@ Sleep 1800ms
 Type "y"
 Sleep 500ms
 Enter
-Wait /shop \$/
+Wait /^\$\s*$/
 Sleep 2500ms
 
 Ctrl+L
@@ -60,5 +60,5 @@ Sleep 500ms
 Type "git status"
 Sleep 400ms
 Enter
-Wait /shop \$/
+Wait /^\$\s*$/
 Sleep 4s

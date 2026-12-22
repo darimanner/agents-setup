@@ -88,7 +88,7 @@ Rules with `paths`, checked on 2026-12-20 with `agy` 1.6.0 print mode: written a
 
 - Rules with `paths` apply when the model judges they do, not by a strict path match: one
   can be missed, or loaded for a file it does not cover.
-- Secret files are `partial`: `run_command` can still `cat` a file, and MCP tools are not
+- Secret files are partly blocked: `run_command` can still `cat` a file, and MCP tools are not
   covered.
 - agents-setup never writes a file tracked by git. If your team commits `.agents/rules.json`,
   `.agents/mcp_config.json` or `.agents/hooks.json`, the rules, MCP servers or hooks are

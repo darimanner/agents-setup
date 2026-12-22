@@ -72,7 +72,7 @@ have the marketplace added too, or add it yourself with `codex plugin marketplac
   warns.
 - Secret files are left to you when you chose a permission profile yourself
   (`default_permissions` in either config) or set `sandbox_mode`, which turns profiles off.
-  The CLI warns and `status` says `none`. Deny rules bind the commands Codex runs in its
+  The CLI warns and `status` says `not blocked`. Deny rules bind the commands Codex runs in its
   sandbox; a command you approve to run outside it can still read the file.
 - The deny is enforced by the OS, so it also binds the tools Codex runs: tests or a dev
   server that load `.env`, or `npm` reading a project `.npmrc`, cannot read them in the

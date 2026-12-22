@@ -60,5 +60,5 @@ project at the startup prompt. In headless runs, set `KIMI_CODE_TRUST_WORKSPACE=
   `hooks = [...]` array is left untouched, with an error.
 - Hooks were checked by running the written commands with Kimi's payload and by loading the
   config in `kimi` 2.10.1, not inside a signed-in Kimi session.
-- Secret files are `partial`: `Grep`, the shell and MCP tools can still read a file.
+- Secret files are partly blocked: `Grep`, the shell and MCP tools can still read a file.
 - Rules with `paths` apply as an instruction to the model, not by a strict path match.

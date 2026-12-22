@@ -68,15 +68,16 @@ The backend hook is left out, the MCP server waits until they approve it, and no
 written files shows up in `git status`. A teammate runs the same command with their own
 agent and gets the same layers in its format:
 
-| From the layers       | Claude Code                   | Codex                    | OpenCode                   | Grok Build                    |
-| --------------------- | ----------------------------- | ------------------------ | -------------------------- | ----------------------------- |
-| `testing` and `react` | `.claude/rules/agents-setup/` | `developer_instructions` | `instructions`             | `.cursor/rules/agents-setup/` |
-| `ui-review` skill     | `frontend/.claude/skills/`    | `.agents/skills/` as is  | `.agents/skills/` as is    | `.agents/skills/` as is       |
-| `context7`, approved  | `.mcp.json`                   | `.codex/config.toml`     | `.opencode/opencode.jsonc` | `.cursor/mcp.json`            |
-| `.env` files and keys | denied                        | denied                   | denied in part             | denied in part                |
+| What you get                         | Claude Code                   | Codex                | OpenCode                   | Grok Build                    |
+| ------------------------------------ | ----------------------------- | -------------------- | -------------------------- | ----------------------------- |
+| Rules `testing` and `react`          | `.claude/rules/agents-setup/` | `.codex/config.toml` | `.opencode/opencode.jsonc` | `.cursor/rules/agents-setup/` |
+| Skill `ui-review`                    | `frontend/.claude/skills/`    | read from `.agents/` | read from `.agents/`       | read from `.agents/`          |
+| MCP server `context7`, once approved | `.mcp.json`                   | `.codex/config.toml` | `.opencode/opencode.jsonc` | `.cursor/mcp.json`            |
+| Reading `.env` files and keys        | blocked                       | blocked              | partly blocked             | partly blocked                |
 
-Codex and OpenCode find the `ui-review` skill when started in `frontend/` or below. How
-firmly each agent keeps secrets out: [security](docs/security.md#secret-files).
+"Read from `.agents/`" means the agent finds the skill in that folder by itself, so there is
+nothing to write (Codex and OpenCode find it when started in `frontend/` or below). "Partly
+blocked" means some tools still can read the files: [details](docs/security.md#secret-files).
 
 ## How it works
 
@@ -179,24 +180,28 @@ source. agents-setup makes different choices:
 
 ## Supported agents
 
-| Agent                                     | Rules         | Skills | Subagents | MCP servers  | Hooks        | Plugins | Auto-sync    | Secret files |
-| ----------------------------------------- | ------------- | ------ | --------- | ------------ | ------------ | ------- | ------------ | ------------ |
-| [Claude Code](docs/agents/claude-code.md) | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | hard         |
-| [Codex](docs/agents/codex.md)             | ✓             | native | ✓         | ✓            | ✓            | ✓       | ✓            | hard         |
-| [OpenCode](docs/agents/opencode.md)       | ✓             | native | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
-| [Hermes Agent](docs/agents/hermes.md)     | via AGENTS.md | native | none      | with consent | with consent | by hand | with consent | partial      |
-| [Grok Build](docs/agents/grok-build.md)   | ✓             | native | ✓         | ✓            | ✓            | by hand | ✓            | partial      |
-| [GitHub Copilot](docs/agents/copilot.md)  | ✓             | ✓      | ✓         | ✓            | ✓            | ✓       | ✓            | partial      |
-| [Antigravity](docs/agents/antigravity.md) | ✓             | native | native    | ✓            | ✓            | none    | ✓            | partial      |
-| [grok](docs/agents/grok.md)               | ✓             | ✓      | ✓         | ✓            | ✓            | none    | ✓            | partial      |
-| [Kimi Code](docs/agents/kimi.md)          | ✓             | native | native    | ✓            | with consent | none    | with consent | partial      |
+| Agent                                     | Rules          | Skills | Subagents | MCP servers | Hooks      | Plugins     | Auto-sync  | `.env` and keys |
+| ----------------------------------------- | -------------- | ------ | --------- | ----------- | ---------- | ----------- | ---------- | --------------- |
+| [Claude Code](docs/agents/claude-code.md) | ✓              | ✓      | ✓         | ✓           | ✓          | ✓           | ✓          | blocked         |
+| [Codex](docs/agents/codex.md)             | ✓              | ✓      | ✓         | ✓           | ✓          | ✓           | ✓          | blocked         |
+| [OpenCode](docs/agents/opencode.md)       | ✓              | ✓      | ✓         | ✓           | ✓          | ✓           | ✓          | partly blocked  |
+| [Hermes Agent](docs/agents/hermes.md)     | AGENTS.md only | ✓      | no        | asks first  | asks first | you install | asks first | partly blocked  |
+| [Grok Build](docs/agents/grok-build.md)   | ✓              | ✓      | ✓         | ✓           | ✓          | you install | ✓          | partly blocked  |
+| [GitHub Copilot](docs/agents/copilot.md)  | ✓              | ✓      | ✓         | ✓           | ✓          | ✓           | ✓          | partly blocked  |
+| [Antigravity](docs/agents/antigravity.md) | ✓              | ✓      | ✓         | ✓           | ✓          | no          | ✓          | partly blocked  |
+| [grok](docs/agents/grok.md)               | ✓              | ✓      | ✓         | ✓           | ✓          | no          | ✓          | partly blocked  |
+| [Kimi Code](docs/agents/kimi.md)          | ✓              | ✓      | ✓         | ✓           | asks first | no          | asks first | partly blocked  |
 
-- **native**: the agent reads `.agents/skills/` (or `.agents/agents/`) itself, nothing is
-  written.
-- **with consent**: Hermes and Kimi Code keep these only in their global config, so they
-  are written there only if you allow it.
-- **Secret files**: how firmly the agent keeps `.env` files and keys away; see
-  [docs/security.md](docs/security.md#secret-files).
+- **✓**: works after `install`.
+- **asks first**: the agent keeps this only in your global config, which is changed only if
+  you agree.
+- **you install**: you add the plugin in the agent yourself; `install` warns you about it.
+- **AGENTS.md only**: the agent has no place for project rules, so it sees only what
+  `AGENTS.md` says or points at.
+- **no**: agents-setup does not set this up for the agent.
+- **blocked**: the agent's own tools refuse to read `.env` files, keys and token files.
+- **partly blocked**: some tools refuse, others (often the shell) can still read them.
+  Details: [docs/security.md](docs/security.md#secret-files).
 - grok is the terminal agent of Grok Build; the Grok Build row covers its editor.
 - Any other agent can follow the skill by hand in
   [agent mode](docs/agent-mode.md#agents-without-an-adapter).

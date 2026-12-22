@@ -56,7 +56,7 @@ With `grok` 2.0.25 on December 20, 2026, in a scratch repo, trusted:
 
 ## Limits
 
-- Secret files are `partial`: the shell and MCP tools can still read a file.
+- Secret files are partly blocked: the shell and MCP tools can still read a file.
 - Rules with `paths` apply as an instruction to the model, not by a strict path match.
 - A folder that is not trusted loads no project rules, hooks or MCP servers, `AGENTS.md`
   included.
