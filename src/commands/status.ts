@@ -6,7 +6,7 @@ import { layerPrefix, loadLayers } from "../core/load.js";
 import { findRepoRoot, listRepoFiles } from "../core/repo.js";
 import { AGENT_IDS, type AgentId, type LayerContent } from "../core/types.js";
 import type { Io } from "../io.js";
-import { plural } from "./format.js";
+import { plural, secretFiles } from "./format.js";
 
 /** Raw state JSON; the typed state belongs to the apply engine. */
 export function readStateFile(root: string, agent: AgentId): unknown {
@@ -66,7 +66,7 @@ export async function statusCommand(cwd: string, io: Io): Promise<number> {
     // An install from before 1.1 has no secret-file rules yet, whatever the layers say.
     const fresh = contentHash(root, files, selected) === recorded && level !== undefined;
     io.stdout(
-      `${agent}: scopes ${scopes.join(", ")}, ${fresh ? "up to date" : "out of date, run agents-setup sync"}${typeof level === "string" ? `, secret files: ${level}` : ""}\n`,
+      `${agent}: scopes ${scopes.join(", ")}, ${fresh ? "up to date" : "out of date, run agents-setup sync"}${typeof level === "string" ? `, ${secretFiles(level)}` : ""}\n`,
     );
   }
   if (installed === 0) io.stdout("No agents installed. Run agents-setup install.\n");

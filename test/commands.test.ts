@@ -2,22 +2,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { run } from "../src/cli.js";
-import { makeRepo, writeFiles } from "./helpers.js";
-
-async function exec(cwd: string, ...argv: string[]) {
-  const out = { stdout: "", stderr: "" };
-  const io = {
-    stdout: (s: string) => {
-      out.stdout += s;
-    },
-    stderr: (s: string) => {
-      out.stderr += s;
-    },
-  };
-  const code = await run(argv, io, cwd);
-  return { code, ...out };
-}
+import { exec, makeRepo, writeFiles } from "./helpers.js";
 
 const CLEAN = {
   "AGENTS.md": "# Root\n",

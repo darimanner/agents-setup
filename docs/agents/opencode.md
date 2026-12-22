@@ -84,9 +84,9 @@ absolute. An exception file created later stays denied until the next `sync`.
 - If you keep your own untracked `.opencode/opencode.jsonc`, agents-setup adds its keys to
   it, but only while it is plain JSON: a file with comments is left untouched, and so is
   a file tracked by git.
-- Secret files are kept from the read tool only, so the level is `partial`: OpenCode
+- Secret files are kept from the read tool only, so they are partly blocked: OpenCode
   matches shell rules against the command text, which cannot tell reliably which files a
   command reads. Because `*` crosses folders, a rule may also match a few more paths than
   its glob.
 - A config that already uses the v2 `permissions` list gets no secret-file rules, since
-  OpenCode prefers v2 values; the CLI warns and `status` says `none`.
+  OpenCode prefers v2 values; the CLI warns and `status` says `not blocked`.

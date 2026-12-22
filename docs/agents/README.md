@@ -38,6 +38,6 @@ agents-setup never creates `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`,
 
 ## Agents without an adapter
 
-Others are on the [roadmap](../roadmap.md). Until then, ask the
-agent to set up the project: it follows the `agents-setup` skill and maps the layers by
+For any other agent, ask it
+to set up the project: it follows the `agents-setup` skill and maps the layers by
 hand where it can. See [agent mode](../agent-mode.md).

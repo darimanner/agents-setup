@@ -1,15 +1,16 @@
 # Grok Build (formerly Cursor)
 
-Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`; the old id
-`cursor` still works on the command line and in `plugins.yaml`, and the CLI says
-`cursor is now grok-build` on stderr. An install made under `cursor` moves to the new id,
+Cursor was renamed Grok Build in November 2026. The agent id is `grok-build`. The old id
+`cursor` is gone since 2.0: `--agent cursor` fails and names the new id, and a `cursor:` key
+in `plugins.yaml` gets a warning. An install made under `cursor` still moves to the new id,
 approvals kept, on the next `install`, `sync`, `approve` or `uninstall` (auto-sync runs one
-at the next session); `status` only reads, so it shows the install after that. The files stay
-where the editor reads them, under `.cursor/`.
+at the next session, since `sync --quiet` still takes the old id from 1.1 scripts);
+`status` only reads, so it shows the install after that. The files stay where the editor
+reads them, under `.cursor/`.
 
-Coming from 1.1.0: update agents-setup to 1.2 or later before you run `uninstall` for
-`cursor`. The 1.1.0 `uninstall` removes subagent files that Claude Code and Copilot still
-share; 1.2 and later keep them while another agent uses them.
+Coming from 1.1.0: update agents-setup before you uninstall, and use `grok-build`. The 1.1.0
+`uninstall` removes subagent files that Claude Code and Copilot still share; later releases
+keep them while another agent uses them.
 
 Verified on December 7, 2026 against the official docs, which now live at
 [docs.grok.com](https://docs.grok.com/build/agents-window/rules) since Cursor became Grok
@@ -53,12 +54,12 @@ it is in `permissions.local.yaml` and synced, and so does a secret file created 
 
 ## Limits
 
-- Secret files are `partial`: the hook covers the agent's read tool, not the terminal or
+- Secret files are partly blocked: the hook covers the agent's read tool, not the terminal or
   MCP tools. `.cursorignore` is left alone; Cursor already ignores `.gitignore`d files and
   `.env*` by default, and its docs say the file is not a security boundary.
 - agents-setup never writes a file tracked by git. If your team commits
   `.cursor/hooks.json` or `.cursor/mcp.json`, the hooks or MCP servers from the layers are
-  skipped, the CLI says so, and `status` shows `secret files: none`.
+  skipped, the CLI says so, and `status` shows `.env files and keys: not blocked`.
 - Cursor sees the skills of every layer, not only the selected scopes, since it finds
   `.agents/skills/` folders itself.
 - If Claude Code is installed too, its links in `.claude/skills/` are another folder

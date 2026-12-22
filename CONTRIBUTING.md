@@ -5,7 +5,8 @@ looks like.
 
 ## Setup
 
-You need Node.js 22 or newer and git. macOS and Linux are supported; Windows is not yet.
+You need Node.js 24 or newer and git. Development happens on macOS and Linux; Windows is
+covered by CI.
 
 ```bash
 git clone https://github.com/darimanner/agents-setup.git
@@ -46,12 +47,12 @@ too.
 
 1. **Open an issue first** for anything bigger than a small fix, using one of the issue
    forms. Design questions are settled there before code is written.
-2. **Branch** from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>` or
-   `chore/<topic>`.
+2. **Branch** from `dev`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>` or
+   `chore/<topic>`, and open the pull request into `dev`.
 3. **One pull request per change.** Include tests for new behavior and update the docs in
    `docs/` and the README when behavior visible to users changes.
-4. **CI must pass**: lint, typecheck, build and tests on Linux and macOS with Node 22 and
-   26.
+4. **CI must pass**: lint, typecheck, build and tests on Linux with Node 26. A release to
+   `main` also runs macOS and Windows, with Node 24 and 26.
 5. Fill in the pull request template.
 
 ## Commits
@@ -68,7 +69,7 @@ These protect users' machines and config; pull requests that break them are not 
 - Adapters produce a plan of operations; only the apply step writes files.
 - Never overwrite or delete config the user wrote. Merge only keys agents-setup owns.
 - Install into an agent's project or local scope only. Global writes exist only for
-  Hermes Agent, behind explicit consent.
+  Hermes Agent and Kimi Code, behind explicit consent.
 - Hook commands, MCP servers and plugin references always go through approval.
 
 More detail in [AGENTS.md](AGENTS.md) and [docs/security.md](docs/security.md).

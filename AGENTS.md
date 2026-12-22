@@ -17,7 +17,7 @@ npm run format      # biome format --write
 
 Run lint, typecheck, build and test before calling a change done. CI runs the same steps:
 for pull requests into `dev` on Linux with Node 26, for `main` on Linux, macOS and Windows
-with Node 22 and 26. Tests of the POSIX hook forms use `itPosix`; `test/windows.test.ts`
+with Node 24 and 26. Tests of the POSIX hook forms use `itPosix`; `test/windows.test.ts`
 covers the Windows forms on every platform.
 
 ## Layout
@@ -33,8 +33,9 @@ covers the Windows forms on every platform.
 - Adapters turn layers into a plan of operations. They never write files themselves; the
   apply step does, and records what it wrote.
 - Never overwrite or delete config the user wrote. Merge only keys agents-setup owns.
-- Install only into an agent's project or local scope. The one exception is Hermes, whose
-  MCP servers, hooks and plugins are global: only with explicit consent.
+- Install only into an agent's project or local scope. The exceptions are Hermes (MCP
+  servers, hooks and plugins) and Kimi Code (hooks and auto-sync), which keep these only in
+  global config: only with explicit consent.
 - Hook commands, MCP servers and plugin references are fingerprinted and need approval.
   Nothing may install them silently, including auto-sync after `git pull`.
 - Verify an agent's paths and formats against its official docs before changing its

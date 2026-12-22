@@ -4,11 +4,38 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import type { Adapter, AdapterContext } from "../src/adapters/types.js";
+import { run } from "../src/cli.js";
 import { approvalItems } from "../src/core/fingerprint.js";
 import { discoverLayers } from "../src/core/layers.js";
 import { loadLayers } from "../src/core/load.js";
 import type { Plan } from "../src/core/plan.js";
 import { listRepoFiles } from "../src/core/repo.js";
+import type { Io } from "../src/io.js";
+
+/** Runs the CLI in `cwd` and collects its output; `answers` stand in for a terminal. */
+export async function runCli(cwd: string, argv: string[], answers?: string[]) {
+  const out = { stdout: "", stderr: "" };
+  const io: Io = {
+    stdout: (s) => {
+      out.stdout += s;
+    },
+    stderr: (s) => {
+      out.stderr += s;
+    },
+  };
+  if (answers) {
+    const queue = [...answers];
+    io.prompt = async (question) => {
+      out.stdout += question;
+      return queue.shift() ?? "";
+    };
+  }
+  const code = await run(argv, io, cwd);
+  return { code, ...out };
+}
+
+/** `runCli` without a terminal, the arguments spread. */
+export const exec = (cwd: string, ...argv: string[]) => runCli(cwd, argv);
 
 export const windows = process.platform === "win32";
 /** For tests of the POSIX hook forms; test/windows.test.ts covers the Windows ones. */

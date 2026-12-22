@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { generatedPaths, updateExclude } from "./exclude.js";
 import { isRecord } from "./formats/common.js";
 import type { ReadProtection } from "./plan.js";
-import { AGENT_ALIASES, AGENT_IDS, type AgentId } from "./types.js";
+import { AGENT_IDS, type AgentId, RENAMED_AGENTS } from "./types.js";
 
 export interface MergedFile {
   /** Whether agents-setup created the file, so uninstall may delete it once empty. */
@@ -96,7 +96,7 @@ export function readState(root: string, agent: AgentId): AgentState | undefined 
  * the next sync rewrites the files that carry the old id. Returns a warning when it could not.
  */
 export function migrateLegacyState(root: string): string | undefined {
-  for (const [old, agent] of Object.entries(AGENT_ALIASES)) {
+  for (const [old, agent] of Object.entries(RENAMED_AGENTS)) {
     const from = join(root, ".agents", ".state", `${old}.json`);
     if (!existsSync(from)) continue;
     const to = statePath(root, agent);

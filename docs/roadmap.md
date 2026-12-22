@@ -56,18 +56,12 @@ Ideas and requests are welcome as [issues](https://github.com/darimanner/agents-
   two nested layers share is linked once. Back on npm, after 1.1.0.
 - **1.5.1**: npm releases come from CI through trusted publishing, staged until a maintainer approves
   them with 2FA. The README says Windows is not checked live.
+- **2.0**: Node 24 or later; the old `cursor` agent id is gone in favor of `grok-build`; the
+  skill lists every adapter; `install` and `status` say in plain words whether secret files are
+  blocked; the README shows a recording and what each agent gets from the same layers.
 
-## Toward 2.0
+## Next
 
-Grouped into a few releases, so each one is worth updating for. Until an agent has an
-adapter, it can use agent mode.
-
-### 1.6
-
-- Antigravity rules back to `trigger: glob` once a release applies it.
-
-### 2.0
-
-- A better name and a README that shows the tool in action.
-- Any breaking change gathered on the way.
-- A prebuilt tarball on the GitHub release.
+Nothing is planned. Open items live in
+[issues](https://github.com/darimanner/agents-setup/issues). Until an agent has an adapter,
+it can use agent mode.
