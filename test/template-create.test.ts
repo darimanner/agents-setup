@@ -13,24 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { run } from "../src/cli.js";
-import { makeRepo, windows } from "./helpers.js";
+import { exec, makeRepo, windows } from "./helpers.js";
 
 const tempDir = () => realpathSync(mkdtempSync(join(tmpdir(), "agents-setup-tpl-")));
-
-async function exec(cwd: string, ...argv: string[]) {
-  const out = { stdout: "", stderr: "" };
-  const io = {
-    stdout: (s: string) => {
-      out.stdout += s;
-    },
-    stderr: (s: string) => {
-      out.stderr += s;
-    },
-  };
-  const code = await run(argv, io, cwd);
-  return { code, ...out };
-}
 
 const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 

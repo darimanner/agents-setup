@@ -1,21 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { run } from "../src/cli.js";
-import { makeRepo } from "./helpers.js";
-
-async function exec(cwd: string, ...argv: string[]) {
-  const out = { stdout: "", stderr: "" };
-  const io = {
-    stdout: (s: string) => {
-      out.stdout += s;
-    },
-    stderr: (s: string) => {
-      out.stderr += s;
-    },
-  };
-  const code = await run(argv, io, cwd);
-  return { code, ...out };
-}
+import { exec, makeRepo } from "./helpers.js";
 
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name}\n---\n`;
 
