@@ -1,7 +1,8 @@
 # AGENTS.md
 
-<!-- Ask your agent to write this file: what the project is, how to build, test and lint
-it, the layout, and the rules an agent would not guess. -->
+<!-- Ask your agent to write this file: what the project is, the exact commands that build,
+test and lint a change, and the rules an agent would not guess, each with its reason. Of the
+layout, only what the code does not show, such as generated or hand-deployed folders. -->
 
 ## Agent setup
 
