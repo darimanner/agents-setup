@@ -150,8 +150,10 @@ to it:
    or `.github/copilot-instructions.md`.
 2. Propose the layers: the root, plus a folder only when it needs different settings, for
    example `backend/` and `frontend/`. Agree on them with the user before writing.
-3. For each layer, write a short `AGENTS.md`: what the folder is, its commands, layout and
-   the rules an agent would not guess. Put topic rules in `.agents/rules/<name>.md`. Give
+3. For each layer, write a short `AGENTS.md`: what the folder is, the exact commands that
+   check a change, and the rules an agent would not guess, each with its reason. Of the
+   layout, describe only what the code does not show, such as generated or hand-deployed
+   folders: a full folder map goes stale. Put topic rules in `.agents/rules/<name>.md`. Give
    each nested layer a `.agents/layer.yaml` with a one-line `description`.
 4. Add MCP servers, hooks and plugins only when the user agrees to each.
 5. In the root, write `.agents/manifest.yaml` with `version: 1`, and add `.agents/.state/`

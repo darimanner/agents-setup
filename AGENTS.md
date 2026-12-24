@@ -46,9 +46,8 @@ covers the Windows forms on every platform.
 
 ## Workflow
 
-- Small foundation changes went straight to `main`. Everything else is one PR per change or
-  a few small ones into `dev`, with tests and docs, merged after CI is green. A release is
-  one PR from `dev` to `main`, where the full CI matrix runs.
+- One PR per change, or per few small ones, into `dev`, with tests and docs, merged after CI
+  is green. A release is one PR from `dev` to `main`, where the full CI matrix runs.
 - Use the issue and PR templates in `.github/`.
 - Commit subjects use the imperative mood and stay under 72 characters.
 - Everything is written in American English.
